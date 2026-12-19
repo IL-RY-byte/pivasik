@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>До дна</title>
+<meta name="description" content="Налий кухоль і пірни. На дні одне запитання до тебе.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#04150f">
+<meta property="og:type" content="website">
+<meta property="og:title" content="До дна">
+<meta property="og:description" content="Налий кухоль і пірни. На дні одне запитання до тебе.">
+<meta property="og:image" content="https://il-ry-byte.github.io/pivasik/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/oi-cyrillic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/podkova-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<!-- після змін у файлах збільшити v, щоб кеш не змішав старе з новим -->
+<script type="importmap">{"imports":{"./config.js":"./config.js?v=1","./js/stage.js":"./js/stage.js?v=1","./js/liquid.js":"./js/liquid.js?v=1","./js/props.js":"./js/props.js?v=1","./js/audio.js":"./js/audio.js?v=1","./js/util.js":"./js/util.js?v=1","./vendor/three.js":"./vendor/three.js?v=1"}}</script>
+<link rel="modulepreload" href="vendor/three.js?v=1">
+<link rel="stylesheet" href="css/style.css?v=1">
+</head>
+<body data-act="load" data-tone="dark">
+<div id="stage" aria-hidden="true"><canvas id="gl"></canvas></div><i id="lvh"></i>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="mug" viewBox="0 0 40 44"><path class="beer" d="M6 15h20v25H6z"/><path class="head" d="M3 14c-2-4 1-8 5-7 1-5 8-6 10-2 5-3 11 1 9 6 0 3-3 4-5 4-1 3-4 3-5 0-4 2-11 2-14-1z"/><path class="glass" d="M5 14v25a3 3 0 0 0 3 3h16a3 3 0 0 0 3-3V14M27 19h5a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4h-5M12 20v15M20 20v15"/></symbol></svg>
+
+<div id="intro">
+  <p class="say" id="say" aria-live="polite"></p>
+  <div class="ask">
+    <button class="btn" id="pour" hidden><i></i><span>Затисни й&nbsp;лий</span></button>
+    <p class="hint" id="hint">Хвилинку, протираю кухоль…</p>
+  </div>
+</div>
+
+<div class="corner">
+  <button class="link" id="skip">Одразу пірнути</button>
+  <button id="sound" aria-pressed="true" aria-label="Звук"><i></i><i></i><i></i><i></i></button>
+</div>
+<p id="depth" aria-hidden="true"></p>
+
+<main id="page" inert>
+  <section id="hero" data-year="2026">
+    <p class="guest" id="guest" hidden></p>
+    <h1 aria-label="До дна"><span>До</span> <span>дна</span></h1>
+    <p class="lead">Гортай униз. Чим глибше в&nbsp;кухоль, тим давніша історія. На&nbsp;самому дні чекає одне запитання.</p>
+  </section>
+
+  <section class="fact" id="bubbles" data-year="2021">
+    <div class="text wide">
+      <p class="year num" id="million" data-n="2000000">2&nbsp;000&nbsp;000</p>
+      <h2>Майже стільки бульбашок може здійнятися з&nbsp;одного келиха лагеру</h2>
+      <p>Якщо його&nbsp;не&nbsp;пити. Фізики з&nbsp;Реймса нарахували від двохсот тисяч до&nbsp;майже двох мільйонів. Рахували у&nbsp;2021 році, і&nbsp;це була їхня робота.</p>
+      <p class="do">Торкнися пива, додай своїх.</p>
+    </div>
+  </section>
+
+  <section class="fact flip" id="gosset" data-year="1908">
+    <div class="art" id="aBell"></div>
+    <div class="text">
+      <p class="year">1908</p>
+      <h2>Пивовар під&nbsp;псевдонімом Студент</h2>
+      <p>Вільям Госсет працював на&nbsp;Guinness і&nbsp;вчився робити висновки з&nbsp;крихітних вибірок. Публікуватися під&nbsp;своїм ім’ям фірма не&nbsp;дозволяла, тож він підписався «Student».</p>
+      <p>Так з’явився t-критерій Стьюдента. Якщо статистика колись псувала тобі сесію, дякуй пиву.</p>
+    </div>
+  </section>
+
+  <section class="fact" id="pilsner" data-year="1842">
+    <div class="art" id="aMug"></div>
+    <div class="text">
+      <p class="year">1842</p>
+      <h2>Пиво стало золотим</h2>
+      <p>Доти лагер був здебільшого темний і&nbsp;каламутний. 5 жовтня у&nbsp;Пльзені Йозеф Ґролль показав перше варіння: прозоре, ясне, з&nbsp;білою шапкою.</p>
+      <p>Далі вниз світлого майже не&nbsp;буде. Тримайся.</p>
+    </div>
+  </section>
+
+  <section class="fact flip dark" id="purity" data-year="1516">
+    <div class="art" id="aBarrel"></div>
+    <div class="text">
+      <p class="year">1516</p>
+      <h2>Вода, ячмінь, хміль. Крапка</h2>
+      <p>Баварський закон дозволив варити пиво лише з&nbsp;трьох складників. Про дріжджі в&nbsp;ньому ані слова, хоча без них вийде просто гіркий відвар.</p>
+    </div>
+  </section>
+
+  <section class="fact dark" id="hops" data-year="1151">
+    <div class="art" id="aHop"></div>
+    <div class="text">
+      <p class="year"><small>близько</small>1150</p>
+      <h2>Свята, яка розуміла в&nbsp;хмелі</h2>
+      <p>Гільдеґарда Бінґенська, черниця, композиторка й&nbsp;авторка книжок про природу, записала: гіркота хмелю не&nbsp;дає напоям псуватися.</p>
+      <p>Згодом її визнали святою. Не&nbsp;за це, але ми врахували.</p>
+    </div>
+  </section>
+
+  <section class="fact flip dark" id="law" data-year="-1750">
+    <div class="art" id="aStele"></div>
+    <div class="text">
+      <p class="year"><small>близько</small>1750 <small>до н. е.</small></p>
+      <h2>Обрахувала гостя? У&nbsp;воду</h2>
+      <p>Закон 108 царя Хаммурапі: шинкарку, яка хитрує з&nbsp;ціною на&nbsp;напій, слід кинути у&nbsp;воду.</p>
+      <p>Так у&nbsp;Вавилоні працювали відгуки на&nbsp;заклади.</p>
+    </div>
+  </section>
+
+  <section class="fact dark" id="ninkasi" data-year="-1800">
+    <div class="art" id="aTablet"></div>
+    <div class="text">
+      <p class="year"><small>близько</small>1800 <small>до н. е.</small></p>
+      <h2>Гімн богині пива</h2>
+      <p>Шумери молилися Нінкасі віршами, у&nbsp;яких заодно описано, як&nbsp;варити пиво. Коли вона розливає його&nbsp;з&nbsp;чана, це&nbsp;наче Тигр і&nbsp;Євфрат разом.</p>
+    </div>
+  </section>
+
+  <section class="fact flip dark" id="cave" data-year="-11000">
+    <div class="art" id="aMortar"></div>
+    <div class="text">
+      <p class="year long">13&nbsp;000 <small>років тому</small></p>
+      <h2>Полів іще немає, а&nbsp;пиво, схоже, вже є</h2>
+      <p>У&nbsp;печері Ракефет в&nbsp;Ізраїлі знайшли кам’яні ступки зі слідами напою, схожого на&nbsp;пиво. Зерно для нього збирали дике.</p>
+      <p>Не&nbsp;всі археологи переконані. Але якщо це&nbsp;правда, люди навчилися сидіти разом за&nbsp;кухлем раніше, ніж орати.</p>
+    </div>
+  </section>
+
+  <section class="fact dark" id="plato">
+    <div class="art" id="aKylix"></div>
+    <div class="text">
+      <p class="year word">Симпосій</p>
+      <h2>Грецькою це&nbsp;буквально «пити разом»</h2>
+      <p>Платон назвав так діалог, у&nbsp;якому компанія лежить, п’є і&nbsp;по черзі пояснює, що&nbsp;таке любов. Пили, щоправда, вино. Ніхто не&nbsp;ідеальний.</p>
+    </div>
+  </section>
+
+  <section class="fact dark center" id="kant">
+    <div class="text wide">
+      <p class="year word">Від 3 до&nbsp;9</p>
+      <h2>Стільки людей за&nbsp;столом радив збирати Іммануїл Кант</h2>
+      <p>Не&nbsp;менше, ніж грацій, і&nbsp;не&nbsp;більше, ніж муз. А&nbsp;їсти наодинці вважав шкідливим для філософа. Скільки буде нас?</p>
+      <div class="mugs" id="count" role="group" aria-label="Скільки нас буде"></div>
+      <p class="verdict" id="verdict" aria-live="polite">Торкнися кухля</p>
+    </div>
+  </section>
+
+  <section class="fact dark center" id="franklin">
+    <div class="text wide">
+      <blockquote><span class="strike">Пиво є доказом того, що&nbsp;Бог нас любить і&nbsp;хоче, щоб ми були щасливі</span></blockquote>
+      <h2>Бенджамін Франклін цього не&nbsp;казав</h2>
+      <p>Він писав про дощ, який напуває виноградники й&nbsp;стає вином. Пиво підставили згодом. Думка від цього гіршою не&nbsp;стала.</p>
+    </div>
+  </section>
+
+  <section class="fact dark center" id="epicurus">
+    <div class="text wide">
+      <blockquote class="big">Спершу дивися, з&nbsp;ким їси й&nbsp;п’єш, а&nbsp;вже потім, що&nbsp;саме</blockquote>
+      <p>Це&nbsp;Епікур, його&nbsp;думку переказав Сенека в&nbsp;листі до&nbsp;Луцілія. І&nbsp;додав: вечеря без друга личить хіба левові або вовкові.</p>
+      <p class="do">Ось тому я й&nbsp;пишу саме тобі.</p>
+    </div>
+  </section>
+
+  <section id="end" class="dark">
+    <h2 class="ask-big">То що, по&nbsp;пиву?</h2>
+    <p class="lead" id="endLead">Історію пройдено, філософію враховано. Лишилася практика.</p>
+    <div id="table"><button class="btn" id="clink">Цокнутися</button></div>
+    <div id="plan">
+      <div id="deal" hidden>
+        <h3>Домовились. Коли?</h3>
+        <div class="chips" id="when" role="group" aria-label="Коли"></div>
+        <label class="na"><input type="checkbox" id="na"> <span>Мені безалкогольне, це&nbsp;теж рахується</span></label>
+        <p class="place" id="place"></p>
+        <a class="btn" id="send" target="_blank" rel="noopener"></a>
+      </div>
+      <a class="link" id="no" target="_blank" rel="noopener">Іншим разом</a>
+      <footer>
+        <p>Для дорослих, 18+. Пий у&nbsp;міру й&nbsp;не&nbsp;сідай за&nbsp;кермо.</p>
+        <details><summary>Звідки факти</summary>
+          <ul>
+            <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8047704">Бульбашки, ACS Omega, 2021</a></li>
+            <li><a href="https://mathshistory.st-andrews.ac.uk/DSB/Gosset.pdf">Вільям Госсет</a></li>
+            <li><a href="https://en.wikipedia.org/wiki/Josef_Groll">Йозеф Ґролль</a></li>
+            <li><a href="https://blogs.loc.gov/law/2016/04/500-year-anniversary-of-the-bavarian-beer-purity-law-of-1516-reinheitsgebot/">Закон 1516 року, Бібліотека Конгресу</a></li>
+            <li><a href="https://zythophile.co.uk/2009/11/20/a-short-history-of-hops">Гільдеґарда й хміль</a></li>
+            <li><a href="https://avalon.law.yale.edu/ancient/hamcode.asp">Кодекс Хаммурапі, Єль</a></li>
+            <li><a href="https://etcsl.orinst.ox.ac.uk/section4/tr4231.htm">Гімн Нінкасі, Оксфорд</a></li>
+            <li><a href="https://news.stanford.edu/stories/2018/09/crafting-beer-lead-cereal-cultivation">Печера Ракефет, Стенфорд</a></li>
+            <li><a href="https://en.wikipedia.org/wiki/Symposium">Симпосій</a></li>
+            <li><a href="https://www.ed.ac.uk/node/76046">Кант за столом, Единбурзький університет</a></li>
+            <li><a href="https://quoteinvestigator.com/2016/06/24/beer-wine/">Франклін, якого не було</a></li>
+            <li><a href="https://standardebooks.org/ebooks/seneca/moral-letters-to-lucilius/richard-m-gummere/text/letter-19">Сенека, лист 19</a></li>
+          </ul>
+        </details>
+      </footer>
+    </div>
+  </section>
+</main>
+<noscript><p style="position:fixed;inset:0;display:grid;place-items:center;background:#04150f;color:#fff0d2">Пиву потрібен увімкнений JavaScript.</p></noscript>
+<script type="module" src="js/main.js?v=1"></script>
+</body>
+</html>
