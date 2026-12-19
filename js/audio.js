@@ -94,6 +94,9 @@ export class Sound {
     if (!this.ctx || this.on) return; this.on = true; if (this.tape) { this.tape.play().catch(() => { }); this.band.gain.setTargetAtTime(SONG, this.now + .5, .9); return; }
     this.t0 = this.now + .6; this.step = 0; this.music.gain.setTargetAtTime(.4, this.t0, .8);
   }
+  // лірою, нота за нотою вниз
+  sad(on) { if (!this.ctx) return; const t = this.now; this.band.gain.setTargetAtTime(on ? .035 : this.on ? SONG : 0, t, .6); if (on) [76, 72, 71, 69, 64, 60, 57].forEach((m, i) => { const f = 440 * Math.pow(2, (m - 69) / 12), s = t + .5 + i * .42; this.osc('triangle', f, s, 1.9, .16, [this.sfx, this.rev], { a: .004 }); this.osc('sine', f * 2, s, .7, .05, [this.sfx, this.rev], { a: .002 }); }); }
+  slide() { if (!this.ctx) return; this.hiss(this.now, 3.0, .10, 'bandpass', 520, this.sfx, { q: 1.4, fEnd: 260, a: .5 }); }
   setDepth(d) { if (!this.ctx || Math.abs(d - this.depth) < .004) return; this.depth = d; this.lp.frequency.setTargetAtTime(11000 * Math.pow(.13, d), this.ctx.currentTime, .15); }
   reed(f, t, d, v, to) { for (const k of [.9965, 1.0035]) this.osc('sawtooth', f * k, t, d, v, to, { a: .03, cut: 3000, cutEnd: 1500 }); this.osc('square', f / 2, t, d, v * .35, to, { a: .03, cut: 1200 }); }
   tick() {

@@ -36,24 +36,50 @@ export function bakeCells(renderer) {
   return rt.texture;
 }
 
-const FOAM = /* glsl */`
-uniform sampler2D froth;
-vec3 foam(vec2 p,sampler2D cells){ // p у пікселях
-  float n=texture2D(cells,p/1500.).b;vec3 c=texture2D(froth,p/760.).rgb;
-  return mix(c,vec3(.97,.84,.60),.30)*(.80+.34*n);
-}`;
+// Пакунок різних за розміром пухирів: RG зсув від центра, B відстань (1 = край), A радіус
+export function bakePack(renderer) {
+  const N = 170, c = [], d = (x) => { x = Math.abs(x); return Math.min(x, 1 - x); }; let q = 7; const R = () => (q = (q * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 6000 && c.length < N; k++) { const r = k < 260 ? .115 - k * .0002 : Math.max(.018, .075 - k * .000011), x = R(), y = R(); let m = 1; for (const o of c) m = Math.min(m, Math.hypot(d(x - o.x), d(y - o.y)) - o.z); if (m > .017) c.push(new THREE.Vector3(x, y, Math.min(m * .985, r * (.75 + .5 * R()), .125))); }
+  while (c.length < N) c.push(new THREE.Vector3(0, 0, .0001));
+  const rt = new THREE.WebGLRenderTarget(1024, 1024, { type: 1016 /* HalfFloat */, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, depthBuffer: false });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, blending: THREE.NoBlending, uniforms: { c: { value: c } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: `varying vec2 v;uniform vec3 c[${N}];void main(){vec4 o=vec4(0.,0.,9.,0.);for(int i=0;i<${N};i++){vec2 q=fract(v-c[i].xy+.5)-.5;float d=length(q)/c[i].z;if(d<o.z)o=vec4(q/c[i].z,d,c[i].z);}gl_FragColor=vec4(clamp(o.xy,-2.,2.),min(o.z,3.),o.w);}` }));
+  const s = new THREE.Scene(); s.add(m); m.frustumCulled = false; renderer.setRenderTarget(rt); renderer.render(s, new THREE.PerspectiveCamera()); renderer.setRenderTarget(null); return rt.texture;
+}
 
-// Піна, що накриває екран, коли пірнаємо
-export function makeFoamWipe(cells, shared) {
-  const u = { res: shared.res, off: shared.off, dpr: shared.dpr, t: shared.t, sy: shared.sy, froth: shared.froth, cells: { value: cells }, rad: { value: 0 }, ctr: { value: new THREE.Vector2(.5, .4) } };
+// Піна на весь екран: кожен пухир надувається сам, блищить і лускає. Три шари, від дрібного до великого
+export function makeFoamWipe(cells, shared, pack) {
+  const u = { res: shared.res, off: shared.off, dpr: shared.dpr, t: shared.t, sy: shared.sy, cells: { value: cells }, pack: { value: pack }, rad: { value: 0 }, ctr: { value: new THREE.Vector2(.5, .4) }, open: { value: -1 }, zoom: { value: 0 }, hole: { value: new THREE.Vector2(.5, .6) }, holeR: { value: new THREE.Vector2(.45, .45) }, hero: { value: 1e5 } };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false, transparent: true, uniforms: u,
     vertexShader: 'void main(){gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader: `uniform vec2 res,ctr;uniform float off,dpr,t,rad,sy;uniform sampler2D cells;${FOAM}
-    void main(){vec2 px=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)/dpr-vec2(0.,off),R=res/dpr-vec2(0.,2.*off);
-      vec2 d=px-ctr*R;vec4 n=texture2D(cells,px/330.);float r=length(d)+(n.r-.5)*70.+(n.b-.5)*160.;float a=rad*length(R)-r;
-      if(a<0.)discard;vec3 c=foam(px+vec2(0.,sy-t*5.),cells)*mix(vec3(.93,.66,.34),vec3(1.),smoothstep(0.,60.,a));
-      gl_FragColor=vec4(c,smoothstep(0.,3.,a));${OUT}}`,
+    fragmentShader: `uniform vec2 res,ctr,hole,holeR;uniform float off,dpr,t,rad,sy,open,zoom,hero;uniform sampler2D cells,pack;vec2 R;float K;
+    // скільки пікселів усередині піни точка c (від’ємне = піни нема)
+    float inside(vec2 c){
+      float n=(texture2D(cells,c/(900.*K)).b-.5)*260.*K;vec2 q=c-ctr*R;q.y*=q.y>0.?.82:1.12;
+      float a=rad*length(R)-length(q)+n;
+      vec2 h=(c-hole*R)/(holeR*R);h.y*=h.y>0.?.62:1.;h=abs(h);float e=pow(pow(h.x,2.6)+pow(h.y,2.6),1./2.6);
+      a=min(a,(e-open)*min(R.x,R.y)*.46+n*.45*step(-.5,open));return min(a,hero-c.y+n*.6);}
+    void layer(inout vec3 c,inout float al,vec2 p,float tile,float z,float lead,float keep,float sh){
+      tile*=K;vec2 o=ctr*R,g=(p-o)/z+o;vec2 uv=(g+vec2(tile*.37,t*(5.+lead*.05)))/tile;uv.y=-uv.y;vec4 b=texture2D(pack,uv);float r=b.a*tile*z,id=fract(b.a*977.);
+      if(b.a<.004||id>keep)return;bool page=open>-.49;lead*=page?-.35:1.;vec2 q=b.rg;q.y=-q.y;vec2 cc=p-q*r;
+      float ph=fract(t*(.035+.03*id)+id*7.),life=smoothstep(0.,.05,ph)*smoothstep(1.,.985,ph);
+      float s=clamp((inside(cc)+lead+(id-.5)*50.*K)/(62.*K),0.,1.);s=s*s*(3.-2.*s)*(page&&keep<1.?life:1.);s*=1.+.025*sin(t*1.7+id*40.);
+      if(s<.03)return;float d=b.b/s;float aa=1.6/(r*s);
+      c*=1.-sh*smoothstep(1.28,.98,length(q/s-vec2(.05,.09)))*smoothstep(.82,.95,length(q)/b.b);
+      float k=smoothstep(1.,1.-aa,d);if(k<=0.)return;q/=s;float D=min(d,1.),zz=sqrt(max(0.,1.-D*D)),fr=pow(1.-zz,1.7);vec2 nq=q/max(D,.001);
+      vec3 under=mix(vec3(.93,.70,.36),c,al),w=mix(under*1.05,vec3(1.,.95,.82),.13+.62*fr);
+      w+=vec3(.95,.66,.26)*.34*smoothstep(.35,.95,D)*smoothstep(.15,.95,dot(nq,vec2(.55,.83)));          // світло, що пройшло наскрізь
+      w*=mix(vec3(1.),vec3(.66,.42,.19),.75*smoothstep(.90,1.,D)+.16*smoothstep(.2,.9,dot(q,vec2(.45,.8))));
+      w+=.055*cos(6.283*(D*1.6+id+vec3(0.,.33,.67)))*smoothstep(.25,.85,D);                              // мильна веселка
+      vec2 hq=q-vec2(-.40,-.46);hq=vec2(hq.x*.75+hq.y*.66,-hq.x*.66+hq.y*.75);float win=smoothstep(.17,.11,abs(hq.y)-.02*cos(hq.x*9.))*smoothstep(.30,.22,abs(hq.x))*smoothstep(.030,.045,abs(hq.x+.02));
+      w+=vec3(1.,.97,.9)*(.62*win+.40*smoothstep(.10,.03,length(q-vec2(.48,.50)))+.10*smoothstep(.7,.0,length(q-vec2(-.3,-.35))));
+      float glass=clamp(.16+.75*fr+.6*win+.3*smoothstep(.5,.95,D)*smoothstep(.2,.9,dot(nq,vec2(.55,.83))),0.,1.),ka=k*mix(glass,1.,al),na=ka+al*(1.-ka);c=(w*ka+c*al*(1.-ka))/max(na,.001);al=na;}
+    void main(){R=res/dpr-vec2(0.,2.*off);K=clamp(min(R.x,R.y)/760.,.62,1.3);vec2 p=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)/dpr-vec2(0.,off)+vec2(0.,sy);
+      float a0=inside(p);if(a0<-480.*K)discard;
+      float n=texture2D(cells,p/700.).b;vec3 c=mix(vec3(.90,.66,.33),vec3(1.,.91,.70),.35+.6*n);float al=smoothstep(78.*K,96.*K,a0);
+      layer(c,al,p,250.,1.+.15*zoom,12.,1.,.16);layer(c,al,p+vec2(210.,90.),640.,1.+.3*zoom,34.*K,.999,.26);layer(c,al,p+vec2(-320.,430.),1300.,1.+.55*zoom,96.*K,.42,.30);
+      if(al<.004)discard;gl_FragColor=vec4(clamp(c,0.,1.),al);}`,
   }));
   m.frustumCulled = false; m.renderOrder = 100; m.visible = false; m.userData.u = u; return m;
 }

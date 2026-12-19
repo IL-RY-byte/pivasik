@@ -24,18 +24,18 @@ const release = () => {
   if (!S.hold) return; S.hold = false; $('pour').classList.remove('down'); if (S.act !== 'pour') return;
   snd.lever(false); pours++; $('hint').textContent = S.level < .12 ? 'Це лише губи намочити. Тримай довше' : S.level < .6 ? 'Хто ж наливає пів кухля? Доливай' : 'Ще трошки, по вінця';
 };
-const pour = $('pour');
-pour.addEventListener('pointerdown', (e) => { try { pour.setPointerCapture(e.pointerId); } catch { } press(); });
-for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) pour.addEventListener(n, release);
-pour.addEventListener('contextmenu', (e) => e.preventDefault());
+const pour = $('pour'), intro = $('intro'); // тиснути можна і на напис, і просто на кран
+intro.addEventListener('pointerdown', (e) => { if (!e.isPrimary) return; try { intro.setPointerCapture(e.pointerId); } catch { } press(); });
+for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) intro.addEventListener(n, release);
+intro.addEventListener('contextmenu', (e) => e.preventDefault());
 addEventListener('keydown', (e) => { if (S.act !== 'pour' || (e.code !== 'Space' && e.code !== 'Enter') || ['skip', 'sound'].includes(document.activeElement?.id)) return; e.preventDefault(); press(); });
 addEventListener('keyup', release); addEventListener('blur', release);
 
 stage.onFull = async () => {
   if (S.act !== 'pour') return; act('full'); pour.hidden = true; $('hint').textContent = ''; say('Оце піна!'); snd.gush(); navigator.vibrate?.([20, 40, 20, 40, 90]);
-  await wait(reduced ? .5 : .95); if (S.act === 'full') dive();
+  await wait(reduced ? .5 : 1.15); if (S.act === 'full') dive();
 };
-async function dive() { if (S.act === 'page') return; act('dive'); S.level = Math.max(S.level, .9); S.wipe = .05; await wait(reduced ? .9 : 1.25); page(); }
+async function dive() { if (S.act === 'page') return; act('dive'); S.level = Math.max(S.level, .9); S.wipe = Math.max(S.wipe, .06); await wait(reduced ? .9 : 1.35); page(); }
 function page() {
   if (S.act === 'page') return; S.hold = false; S.flow = 0; stage.poured = true; act('page'); body.dataset.tone = 'light'; $('page').inert = false; scrollTo(0, 0); stage.measure(); snd.play(); onScroll(); for (const n of arts) { n.classList.add('wait'); put.observe(n); }
 }
@@ -66,7 +66,7 @@ const io = new IntersectionObserver((es) => es.forEach((e) => {
   if (e.target.id === 'million') { if (reduced) return; const t0 = performance.now(), n = +e.target.dataset.n; (function up(now) { const k = clamp((now - t0) / 2200), v = k >= 1 ? n : Math.floor(n * (1 - Math.pow(1 - k, 3))); e.target.textContent = fmt(v); if (k < 1) requestAnimationFrame(up); })(t0); }
 }), { threshold: .6 });
 io.observe($('million')); io.observe(document.querySelector('#franklin blockquote'));
-const arts = [...document.querySelectorAll('.art')].filter((a) => a.querySelector('.bit')), put = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting && S.act === 'page') { put.unobserve(e.target); e.target.classList.remove('wait'); snd.paper(); } }), { threshold: .3 }); // шматки лягають на вазу
+const arts = [...document.querySelectorAll('.art,.drift')].filter((a) => a.querySelector('.bit')), put = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting && S.act === 'page') { put.unobserve(e.target); e.target.classList.remove('wait'); snd.paper(); } }), { threshold: .3 }); // шматки лягають на вазу
 
 const VERDICT = ['', 'Кант проти: філософу шкідливо', 'Замало для Канта. Для нас саме раз', 'Як грацій. Кант схвалює', 'Ідеально, щоб сперечатися двоє на двоє', 'Хтось уже розказує анекдот', 'Пора зсувати столи', 'Замовляй одразу глечиками', 'Хтось дістав гітару', 'Як муз. Кант каже: досить', 'Кант уже пішов додому'];
 for (let i = 1; i <= 10; i++) {
@@ -107,13 +107,27 @@ function deal() {
   if (dealt) return; dealt = true; $('clink').hidden = true; $('endLead').textContent = 'Дзень!'; $('endLead').classList.add('cheers');
   setTimeout(() => { $('deal').hidden = false; $('deal').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' }); }, reduced ? 0 : 750);
 }
-stage.onClink = deal;
+stage.onClink = () => { deal(); if (S.act === 'bye') setTimeout(() => { home2(); $('deal').scrollIntoView({ block: 'center' }); }, reduced ? 100 : 1100); };
 
 const hi = `Привіт! ${guest ? `Це ${guest}. ` : ''}`, tg = (t) => `https://t.me/${CFG.telegram.replace('@', '')}?text=${encodeURIComponent(t)}`;
 const refresh = () => { $('send').href = tg(`${hi}То що, по пиву? Я за! ${pick < 0 ? 'Коли зручно?' : CFG.when[pick][1]}`); };
-CFG.when.forEach(([label], i) => { const b = el('button', label); b.type = 'button'; b.setAttribute('aria-pressed', false); b.onclick = () => { pick = pick === i ? -1 : i; [...$('when').children].forEach((c, k) => c.setAttribute('aria-pressed', k === pick)); snd.plip(.25, 520); refresh(); }; $('when').append(b); });
+CFG.when.forEach(([label], i) => { const b = el('button', label); b.type = 'button'; b.className = 'ost'; b.style.setProperty('--o', `url(${new URL(`../img/ost${i % 4 + 1}.webp?v=5`, import.meta.url).href})`); b.setAttribute('aria-pressed', false); b.onclick = () => { pick = pick === i ? -1 : i; [...$('when').children].forEach((c, k) => c.setAttribute('aria-pressed', k === pick)); snd.plip(.25, 520); refresh(); }; $('when').append(b); });
 $('send').textContent = CFG.button; $('place').textContent = CFG.place ? `Де: ${CFG.place}` : 'Місце вигадаємо разом';
-$('no').href = tg(`${hi}Цього разу не вийде, але наступний кухоль за мною.`); refresh();
+$('leave').href = $('no').href = tg(`${hi}Цього разу не вийде, але наступний кухоль за мною.`); refresh();
+
+// ═════ «Іншим разом»: сцена розставання ═════
+let home = 0, byeId = 0; // картину для сцени підвантажуємо заздалегідь, щойно видно фінал
+new IntersectionObserver((es, o) => { if (es.some((e) => e.isIntersecting)) { o.disconnect(); for (const i of document.querySelectorAll('#part img')) i.loading = 'eager'; } }, { rootMargin: '60%' }).observe($('end'));
+const byeSay = (a, b) => { $('byeH').textContent = a; $('byeP').textContent = b; };
+$('no').onclick = async (e) => {
+  if (!gl) return; e.preventDefault(); if (S.act !== 'page') return; const id = ++byeId; home = scrollY; snd.start(); $('page').inert = true; stage.bye(); body.dataset.act = 'bye'; body.classList.remove('torn', 'back'); scrollTo(0, 0); $('bye').hidden = false; $('depth').classList.remove('on');
+  byeSay('Орфей озирнувся й\u00a0втратив Евридіку', 'У нас навпаки. Озирнись, поки піна не\u00a0осіла.'); $('look').hidden = false; $('leave').textContent = 'Усе ж піду'; snd.sad(true); $('look').focus({ preventScroll: true });
+  await wait(reduced ? .1 : 1.5); if (id === byeId && S.act === 'bye' && !S.backT) { body.classList.add('torn'); snd.rip(); snd.slide(); }
+};
+const home2 = () => { $('bye').hidden = true; body.classList.remove('torn', 'back'); act('page'); $('page').inert = false; stage.measure(); scrollTo(0, home); scrolled = true; };
+$('look').onclick = () => { if (S.act !== 'bye' || S.backT) return; byeId++; S.backT = S.t; body.classList.remove('torn'); body.classList.add('back'); snd.sad(false); byeSay('От і\u00a0добре!', 'Евридіка б\u00a0заздрила.'); };
+$('leave').onclick = () => { byeSay('До зустрічі!', 'Наступний кухоль за\u00a0тобою, я\u00a0запам’ятав.'); };
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.act === 'bye') $('look').click(); });
 
 // ═════ старт ═════
 history.scrollRestoration = 'manual';
