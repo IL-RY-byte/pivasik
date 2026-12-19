@@ -1,7 +1,6 @@
 // Рідина, піна, скло, бульбашки: усі шейдери в одному місці.
 import * as THREE from '../vendor/three.js';
-import { rand, rng } from './util.js';
-import { PLASTER } from './paint.js';
+import { rand } from './util.js';
 
 const OUT = `
 #include <tonemapping_fragment>
@@ -11,8 +10,8 @@ const OUT = `
 export const STUDIO = /* glsl */`
 vec3 studio(vec3 d){
   vec3 c=mix(vec3(.015,.035,.028),vec3(.10,.15,.12),d.y*.5+.5);
-  c+=vec3(2.6,2.4,2.0)*smoothstep(.13,.09,abs(d.x+.58))*smoothstep(.85,.6,abs(d.y-.1))*step(0.,d.z);
-  c+=vec3(1.5,1.2,.85)*smoothstep(.06,.03,abs(d.x-.72))*smoothstep(.8,.5,abs(d.y))*step(0.,d.z);
+  c+=vec3(1.5,1.42,1.25)*smoothstep(.16,.05,abs(d.x+.58))*smoothstep(.85,.6,abs(d.y-.1))*step(0.,d.z);
+  c+=vec3(.8,.66,.48)*smoothstep(.09,.02,abs(d.x-.72))*smoothstep(.8,.5,abs(d.y))*step(0.,d.z);
   c+=vec3(3.2,2.3,1.3)*smoothstep(.86,.95,d.y);
   c+=vec3(.9,.5,.16)*smoothstep(.35,.9,-d.z)*smoothstep(.8,.0,abs(d.y));
   return c;
@@ -37,69 +36,12 @@ export function bakeCells(renderer) {
   return rt.texture;
 }
 
-// Піна: тисячі щільно складених бульбашок, намальованих один раз на безшовному полотні
-export function bakeFoam(N) {
-  const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), k = N / 1024, list = [], cell = 64, G = new Map(), R = rng(12);
-  g.fillStyle = '#e3bd7c'; g.fillRect(0, 0, N, N);
-  const near = (x, y, r) => { const a = x / cell | 0, b = y / cell | 0; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of G.get(((a + i + 16) % 16) * 16 + (b + j + 16) % 16) || []) { let dx = Math.abs(q[0] - x), dy = Math.abs(q[1] - y); dx = Math.min(dx, 1024 - dx); dy = Math.min(dy, 1024 - dy); if (dx * dx + dy * dy < (q[2] + r) ** 2 * .90) return true; } return false; };
-  for (const [r0, r1, n] of [[19, 29, 260], [11, 18, 1500], [6, 10, 5200], [3.2, 5.5, 12000]]) for (let i = 0; i < n; i++) { const x = R() * 1024, y = R() * 1024, r = r0 + R() * (r1 - r0); if (near(x, y, r)) continue; const q = [x, y, r], key = (x / cell | 0) * 16 + (y / cell | 0); G.has(key) ? G.get(key).push(q) : G.set(key, [q]); list.push(q); }
-  const S = 64, stamp = document.createElement('canvas'); stamp.width = stamp.height = S; const s = stamp.getContext('2d'); // одна бульбашка-штамп
-  let gr = s.createRadialGradient(S * .40, S * .36, 0, S / 2, S / 2, S / 2); gr.addColorStop(0, '#fffaf0'); gr.addColorStop(.55, '#fbecca'); gr.addColorStop(.86, '#f3d9a4'); gr.addColorStop(1, '#d9aa62'); s.fillStyle = gr; s.beginPath(); s.arc(S / 2, S / 2, S / 2 - 1, 0, 7); s.fill();
-  s.strokeStyle = 'rgba(255,253,246,.95)'; s.lineWidth = 3.4; s.lineCap = 'round'; s.beginPath(); s.arc(S / 2, S / 2, S * .37, 3.5, 4.75); s.stroke(); s.strokeStyle = 'rgba(255,250,235,.6)'; s.lineWidth = 2; s.beginPath(); s.arc(S / 2, S / 2, S * .40, .5, 1.3); s.stroke();
-  for (const [x, y, r] of list) for (const ox of [0, -1024, 1024]) for (const oy of [0, -1024, 1024]) { const a = x + ox, b = y + oy; if (a > -32 && a < 1056 && b > -32 && b < 1056) { g.globalAlpha = r > 10 ? .78 : .92; g.drawImage(stamp, (a - r) * k, (b - r) * k, 2 * r * k, 2 * r * k); } }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
-}
-
 const FOAM = /* glsl */`
 uniform sampler2D froth;
 vec3 foam(vec2 p,sampler2D cells){ // p у пікселях
   float n=texture2D(cells,p/1500.).b;vec3 c=texture2D(froth,p/760.).rgb;
   return mix(c,vec3(.97,.84,.60),.30)*(.80+.34*n);
 }`;
-
-// Тло всієї сторінки: піна → пиво, що темнішає з глибиною → гола штукатурка
-export function makeBackdrop(cells, froth, cracks) {
-  const u = {
-    res: { value: new THREE.Vector2(1, 1) }, off: { value: 0 }, dpr: { value: 1 }, t: { value: 0 }, cells: { value: cells }, froth: { value: froth }, cracks: { value: cracks },
-    yFoam: { value: -1e5 }, yBot: { value: -1e5 }, kg: { value: .3 }, kw: { value: .07 }, lamp: { value: new THREE.Vector2(.5, .4) }, sy: { value: 0 }, cheer: { value: 0 },
-    c0: { value: new THREE.Color('#efbc52') }, c1: { value: new THREE.Color('#dc942c') }, c2: { value: new THREE.Color('#82401a') }, c3: { value: new THREE.Color('#40200f') }, c4: { value: new THREE.Color('#241108') },
-  };
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    depthTest: false, depthWrite: false, uniforms: u,
-    vertexShader: 'void main(){gl_Position=vec4(position.xy,1.,1.);}',
-    fragmentShader: `uniform vec2 res,lamp;uniform float off,dpr,t,yFoam,yBot,kg,kw,sy,cheer;uniform sampler2D cells;uniform vec3 c0,c1,c2,c3,c4;${FOAM}${PLASTER}
-    void main(){
-      vec2 px=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)/dpr-vec2(0.,off),R=res/dpr-vec2(0.,2.*off);
-      vec2 w=vec2(px.x,px.y+sy);vec3 col;
-      float bow=px.x/R.x-.5,yb=yBot-bow*bow*110.;
-      float edge=yFoam;
-      if(abs(px.y-yFoam)<90.){vec4 n=texture2D(cells,w/330.+vec2(t*.004,0.));edge+=(.62-n.r)*46.+(n.b-.5)*70.;}
-      if(px.y<edge){
-        col=foam(w+vec2(0.,-t*5.),cells);
-        float d=edge-px.y;col*=mix(vec3(.93,.66,.34),vec3(1.),smoothstep(0.,46.,d));
-      }else if(px.y<yb){
-        float k=clamp((px.y-yFoam)/max(yBot-yFoam,1.),0.,1.);
-        col=mix(c0,c1,clamp(k/kg,0.,1.));col=mix(col,c2,smoothstep(kg,kg+kw,k));col=mix(col,c3,smoothstep(kg+kw,.80,k));col=mix(col,c4,smoothstep(.80,1.,k));
-        float a=(px.x-R.x*.35)/R.x+(px.y/R.y)*.22;
-        float ray=texture2D(cells,vec2(a*.55+t*.006,t*.009)).b*.6+texture2D(cells,vec2(a*1.3-t*.010,.5+t*.006)).b*.4;
-        ray=smoothstep(.46,.72,ray)*smoothstep(1.25,-.1,px.y/R.y);
-        col+=col*ray*mix(.42,.8,k);
-        float gz=texture2D(cells,vec2(w.x/760.,w.y/210.)).b;col*=.74+.52*smoothstep(.34,.66,gz); // вохра лягла нерівно, крізь неї видно стіну
-        col=mix(col,vec3(.60,.46,.28)*dot(col,vec3(.5,.45,.05))*1.5,.30*smoothstep(.52,.70,gz));
-        vec2 q=px/R-vec2(.5,.35);float vg=clamp(dot(q,q)*1.1,0.,1.);col*=mix(vec3(1.06),vec3(.78,.58,.36),vg);
-        col+=vec3(1.,.72,.3)*.30*smoothstep(130.,0.,px.y-edge)*step(-1e4,yFoam);
-        float gl=yb-px.y; // товсте скляне дно збирає світло
-        col+=vec3(1.,.50,.12)*(.55*smoothstep(90.,0.,gl)*smoothstep(0.,16.,gl)+.9*smoothstep(5.,0.,abs(gl-20.)))*(.5+.7*texture2D(cells,vec2(px.x/700.+t*.01,.3)).b);
-      }else{
-        col=plaster(w,px,R,lamp)*(1.+cheer*.12);float d=px.y-yb;
-        if(d<74.){float n=texture2D(cells,vec2(px.x/900.,.7)).b;vec3 g=vec3(.10,.17,.13)+vec3(.9,.95,.85)*(smoothstep(3.,0.,abs(d-3.))*.8+smoothstep(9.,0.,abs(d-60.))*.35*n+smoothstep(2.,0.,abs(d-72.))*.5)+vec3(.8,.38,.08)*smoothstep(40.,0.,d)*.5*n;col=mix(g,col*1.4,.45);}
-        else col*=mix(.45,1.,smoothstep(74.,150.,d));
-      }
-      gl_FragColor=vec4(col,1.);${OUT}
-    }`,
-  }));
-  m.frustumCulled = false; m.renderOrder = -10; m.userData.u = u; return m;
-}
 
 // Піна, що накриває екран, коли пірнаємо
 export function makeFoamWipe(cells, shared) {

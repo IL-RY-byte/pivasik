@@ -6,7 +6,7 @@ import { Sound } from './audio.js';
 
 const $ = (id) => document.getElementById(id), body = document.body, wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
 const params = new URLSearchParams(location.search), guest = (params.get('to') || '').trim().slice(0, 40);
-const snd = new Sound(), stage = new Stage(snd), { S, ptr } = stage; let gl = true;
+const snd = new Sound(), stage = new Stage(snd), { S, ptr } = stage; let gl = true, spin = 0;
 const el = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
 
 if (guest) { $('guest').hidden = false; $('guest').textContent = `Цей кухоль для: ${guest}`; }
@@ -37,7 +37,7 @@ stage.onFull = async () => {
 };
 async function dive() { if (S.act === 'page') return; act('dive'); S.level = Math.max(S.level, .9); S.wipe = .05; await wait(reduced ? .9 : 1.25); page(); }
 function page() {
-  if (S.act === 'page') return; S.hold = false; S.flow = 0; stage.poured = true; act('page'); body.dataset.tone = 'light'; $('page').inert = false; scrollTo(0, 0); stage.measure(); snd.play(); onScroll();
+  if (S.act === 'page') return; S.hold = false; S.flow = 0; stage.poured = true; act('page'); body.dataset.tone = 'light'; $('page').inert = false; scrollTo(0, 0); stage.measure(); snd.play(); onScroll(); for (const n of arts) { n.classList.add('wait'); put.observe(n); }
 }
 $('skip').onclick = () => { snd.start(); snd.gush(); pour.hidden = true; dive(); };
 $('sound').onclick = () => { const on = $('sound').getAttribute('aria-pressed') !== 'true'; $('sound').setAttribute('aria-pressed', on); snd.mute(!on); if (on) { snd.start(); if (S.act === 'page') snd.play(); } };
@@ -47,17 +47,18 @@ addEventListener('pointerup', () => { if (S.act === 'page' && !snd.ctx && !snd.m
 // ═════ глибиномір ═════
 const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0'); let shown = '', tone = '', marks = [];
 const year = (v) => { const n = Math.abs(v), s = v > 1200 ? 1 : n > 3000 ? 100 : 10, r = Math.round(n / s) * s; return v < 0 ? `${r > 9999 ? fmt(r) : r} до н. е.` : String(Math.max(1, r)); };
-function onScroll() {
-  if (S.act !== 'page') return; const R = stage.rects, vh = innerHeight, mid = scrollY + vh / 2; if (!R.hero) return;
+let scrolled = false, saidAt = 0;
+function onScroll(y = scrollY) {
+  if (S.act !== 'page') return; const R = stage.rects, vh = innerHeight, mid = y + vh / 2, now = performance.now(); if (!R.hero) return;
   marks = stage.secs.filter((s) => s.dataset.year).map((s) => [R[s.id].top + R[s.id].h / 2, +s.dataset.year]);
   let i = 0; while (i < marks.length - 2 && mid > marks[i + 1][0]) i++;
   const [a, ya] = marks[i], [b, yb] = marks[i + 1], last = marks[marks.length - 1][0], bot = stage.botY ?? R.end.top;
   const t = mid > bot ? 'зараз' : mid > last + R.cave.h * .55 ? 'поза часом' : year(lerp(ya, yb, smooth(.12, .88, clamp((mid - a) / (b - a)))));
-  if (t !== shown) { shown = t; $('depth').textContent = t; } $('depth').classList.toggle('quiet', !/\d/.test(t)); $('depth').classList.toggle('on', scrollY > vh * .35);
-  const top = scrollY + 40, tn = top < R.purity.top - vh * .1 || (top > bot + vh * .09 && top < (R.table ? R.table.top + R.table.h * .9 : R.end.top)) ? 'light' : 'dark'; if (tn !== tone) { tone = tn; body.dataset.tone = tn; document.querySelector('meta[name=theme-color]').content = tn === 'light' ? (top > bot ? '#b5b2a6' : '#dcb468') : '#3a1c0d'; }
+  if (t !== shown) { if (now - saidAt < 70) scrolled = true; else { saidAt = now; shown = t; $('depth').textContent = t; $('depth').classList.toggle('quiet', !/\d/.test(t)); } } $('depth').classList.toggle('on', y > vh * .35);
+  const top = y + 30, sec = stage.secs.findLast((s) => R[s.id].top <= top) || stage.secs[0], tn = sec.matches('.black') || (sec.id === 'end' && top < R.table.top + R.table.h * .9) ? 'dark' : 'light'; if (tn !== tone) { tone = tn; body.dataset.tone = tn; document.querySelector('meta[name=theme-color]').content = sec.matches('.clay') ? '#c4602d' : sec.matches('.gold') ? '#dfa540' : sec.matches('.black') ? '#1d1512' : sec.id === 'end' ? '#3f6672' : '#ecdcb9'; }
   snd.setDepth(mid > bot ? 0 : gl ? stage.depth() * .95 : .3);
 }
-addEventListener('scroll', onScroll, { passive: true });
+addEventListener('scroll', () => { if (gl) scrolled = true; else onScroll(); }, { passive: true }); // рахуємо раз на кадр, після читання scrollY
 
 // ═════ дрібниці в розділах ═════
 const io = new IntersectionObserver((es) => es.forEach((e) => {
@@ -65,6 +66,7 @@ const io = new IntersectionObserver((es) => es.forEach((e) => {
   if (e.target.id === 'million') { if (reduced) return; const t0 = performance.now(), n = +e.target.dataset.n; (function up(now) { const k = clamp((now - t0) / 2200), v = k >= 1 ? n : Math.floor(n * (1 - Math.pow(1 - k, 3))); e.target.textContent = fmt(v); if (k < 1) requestAnimationFrame(up); })(t0); }
 }), { threshold: .6 });
 io.observe($('million')); io.observe(document.querySelector('#franklin blockquote'));
+const arts = [...document.querySelectorAll('.art')].filter((a) => a.querySelector('.bit')), put = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting && S.act === 'page') { put.unobserve(e.target); e.target.classList.remove('wait'); snd.paper(); } }), { threshold: .3 }); // шматки лягають на вазу
 
 const VERDICT = ['', 'Кант проти: філософу шкідливо', 'Замало для Канта. Для нас саме раз', 'Як грацій. Кант схвалює', 'Ідеально, щоб сперечатися двоє на двоє', 'Хтось уже розказує анекдот', 'Пора зсувати столи', 'Замовляй одразу глечиками', 'Хтось дістав гітару', 'Як муз. Кант каже: досить', 'Кант уже пішов додому'];
 for (let i = 1; i <= 10; i++) {
@@ -83,12 +85,11 @@ addEventListener('pointerdown', (e) => { tap = e.isPrimary && !e.target.closest?
 addEventListener('pointercancel', () => { tap = null; });
 addEventListener('pointerup', (e) => {
   const p = tap; tap = null; if (!p || S.act !== 'page' || !gl || e.timeStamp - p.t > 600 || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 14) return;
-  const x = stage.wx(e.clientX), y = stage.wy(e.clientY); let o = stage.pick(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : 26);
-  if (!o) { const q = stage.rects.aKylix; if (Math.abs(e.clientX - q.x) < q.w / 2 && Math.abs(e.clientY + scrollY - q.y) < q.h / 2) o = stage.props.find((k) => k.art === 'aKylix' && k.live); }
-  if (o) { navigator.vibrate?.(15); stage.poke(o, x < o.g.position.x ? 1 : -1); return; }
-  const gt = stage.rects.aTouch; if (Math.abs(e.clientY + scrollY - gt.y) < gt.h / 2) { stage.giftSpin = (stage.giftSpin || 0) + Math.PI * 2; stage.giftV -= 3; stage.splash.drops(0, y, 24, 3.5); snd.clink(); navigator.vibrate?.(20); return; }
-  const r = stage.rects.aMug, yy = e.clientY + scrollY; if (Math.abs(e.clientX - r.x) < r.w / 2 && Math.abs(yy - r.y) < r.h / 2) { stage.mugSpin = (stage.mugSpin || 0) + Math.PI * 2; snd.clink(); }
-  for (const a of ['aHera', 'aEpi']) { const q = stage.rects[a]; if (Math.abs(e.clientX - q.x) < q.w / 2 && Math.abs(yy - q.y) < q.h / 2) { stage.soloSpin = (stage.soloSpin || 0) + Math.PI * 2; snd.clink(); return; } }
+  const x = stage.wx(e.clientX), y = stage.wy(e.clientY), yy = e.clientY + scrollY, over = (q) => Math.abs(e.clientX - q.x) < q.w / 2 && Math.abs(yy - q.y) < q.h / 2, R = stage.rects;
+  const bit = arts.flatMap((n) => [...n.querySelectorAll('.bit')]).reverse().find((n) => { const q = n.getBoundingClientRect(); return e.clientX > q.left && e.clientX < q.right && e.clientY > q.top && e.clientY < q.bottom; });
+  if (bit) { navigator.vibrate?.(15); if (bit.matches('.cup')) { spin += 360; bit.style.setProperty('--s', spin + 'deg'); snd.knock('clay'); } else { bit.classList.remove('shake'); void bit.offsetWidth; bit.classList.add('shake'); snd.paper(); } stage.splash.fizz(x, y, 18, .5); return; }
+  if (over(R.aTouch)) { stage.giftSpin = (stage.giftSpin || 0) + Math.PI * 2; stage.giftV -= 3; stage.gapV += 2.5; stage.splash.drops(0, y, 24, 3.5); snd.clink(); navigator.vibrate?.(20); return; }
+  if (over(R.aMug)) { stage.mugSpin = (stage.mugSpin || 0) + Math.PI * 2; snd.clink(); }
   if (yy > stage.foamY && yy < stage.botY) { stage.splash.fizz(x, y, 26, .35); snd.fizz(7); } else if (yy < stage.foamY) snd.fizz(3);
 });
 
@@ -118,8 +119,8 @@ $('no').href = tg(`${hi}Цього разу не вийде, але наступ
 history.scrollRestoration = 'manual';
 snd.load(); stage.build().then(() => {
   let last = performance.now();
-  requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const d = clamp((now - last) / 1000, 0, 1); last = now; stage.frame(d); });
+  requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const d = clamp((now - last) / 1000, 0, 1); last = now; stage.frame(d); if (scrolled) { scrolled = false; onScroll(stage.y); } });
   if (location.hash === '#page') { pour.hidden = true; page(); return; }
   act('pour'); pour.hidden = false; say(guest ? `${guest}, спершу налий` : 'Спершу налий'); $('hint').textContent = 'Зі звуком смачніше';
-}).catch((e) => { console.error(e); gl = false; body.classList.add('nogl'); act('page'); $('page').inert = false; for (const s of stage.secs) { const r = s.getBoundingClientRect(); stage.rects[s.id] = { top: r.top + scrollY, h: r.height }; } });
+}).catch((e) => { console.error(e); gl = false; for (const h of ['hA', 'hG']) $(h).style.transform = h === 'hA' ? 'translateX(calc(50vw - 96%))' : 'translateX(calc(50vw - 4%))'; body.classList.add('nogl'); act('page'); $('page').inert = false; for (const s of stage.secs) { const r = s.getBoundingClientRect(); stage.rects[s.id] = { top: r.top + scrollY, h: r.height }; } });
 if (params.has('debug')) window.__beer = stage;

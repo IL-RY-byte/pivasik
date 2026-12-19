@@ -77,6 +77,8 @@ export class Sound {
   lever(up) { if (!this.ctx) return; this.hiss(this.now, .05, .3, 'bandpass', up ? 1500 : 900, this.sfx, { q: 2 }); this.osc('sine', up ? 260 : 180, this.now, .08, .25, this.sfx, { bend: 90 }); }
   gush() { if (!this.ctx) return; const t = this.now; this.shot('foam', 1.5); this.hiss(t, 1.9, .5, 'lowpass', 500, [this.sfx, this.rev], { fEnd: 5200, a: 1.0 }); this.hiss(t + .9, 2.6, .16, 'highpass', 5200, this.sfx, { a: .25 }); }
   plunge(k = 1) { if (!this.ctx) return; const t = this.now; this.osc('sine', 150, t, .5, .4 * k, this.sfx, { bend: 42 }); this.hiss(t, .7, .2 * k, 'lowpass', 1300, this.sfx, { fEnd: 160, a: .03 }); this.fizz(4); }
+  paper() { if (!this.ctx) return; const t = this.now; this.hiss(t, .16, .16, 'bandpass', 2600, this.sfx, { q: .6, fEnd: 900, a: .01 }); this.hiss(t + .07, .07, .12, 'lowpass', 700, this.sfx); }
+  rip() { if (!this.ctx) return; const t = this.now; for (let i = 0; i < 9; i++) this.hiss(t + i * .035 + Math.random() * .015, .06, .10 + Math.random() * .14, 'bandpass', 1500 + i * 260, this.sfx, { q: .7 }); this.hiss(t, .4, .10, 'highpass', 3200, this.sfx, { a: .04 }); }
   knock(kind) {
     if (!this.ctx) return; const t = this.now, to = [this.sfx, this.rev];
     if (kind === 'wood') { this.osc('sine', 190, t, .22, .6, to, { bend: 120 }); this.osc('triangle', 420, t, .09, .25, to); }
