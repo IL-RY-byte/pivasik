@@ -7,16 +7,18 @@ const lathe = (p, s = 64) => new THREE.LatheGeometry(p.map((v) => new THREE.Vect
 const canvas = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); return c; };
 const tex = (c, srgb = true) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
 
-// Світлові мережива під водою — додаються до будь-якого матеріалу
-export const caustic = { t: { value: 0 }, cells: { value: null }, amt: { value: 1 } };
-function wet(m, k = 1) {
+// Фрескове світло: матовий пігмент, темний контур, зеленкувата тінь, розтерті плями
+export const wall = { cells: { value: null } };
+function wet(m) {
+  m.metalness = 0; m.roughness = Math.max(.82, m.roughness); m.envMapIntensity = .8;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { cT: caustic.t, cTex: caustic.cells, cK: { value: k } });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 cP,cN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nmat4 cM=modelMatrix;\n#ifdef USE_INSTANCING\ncM=modelMatrix*instanceMatrix;\n#endif\ncP=(cM*vec4(position,1.)).xyz;cN=normalize(mat3(cM)*normal);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 cP,cN;uniform float cT,cK;uniform sampler2D cTex;').replace('#include <opaque_fragment>', `vec2 cu=cP.xz*.13+cP.xy*.07;float ca=texture2D(cTex,cu+vec2(cT*.012,cT*.008)).g+texture2D(cTex,cu*1.3-vec2(cT*.010,-cT*.011)).g;
-      outgoingLight+=diffuseColor.rgb*vec3(1.,.74,.36)*smoothstep(.34,.02,ca)*smoothstep(-.2,.8,cN.y+.35)*1.05*cK;\n#include <opaque_fragment>`);
+    s.uniforms.cTex = wall.cells;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 cP;').replace('#include <begin_vertex>', '#include <begin_vertex>\ncP=position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 cP;uniform sampler2D cTex;').replace('#include <opaque_fragment>', `float nv=abs(dot(normalize(normal),normalize(vViewPosition))),pg=texture2D(cTex,cP.xy*.42+cP.z*.31).b*.6+texture2D(cTex,cP.xy*vec2(1.6,.5)+cP.z).b*.4;
+      outgoingLight*=.62+.80*smoothstep(.34,.66,pg);float lu=dot(outgoingLight,vec3(.3,.6,.1));outgoingLight=mix(vec3(lu),outgoingLight,.86);
+      outgoingLight+=vec3(.016,.015,.009)*(1.-smoothstep(0.,.18,lu));outgoingLight*=mix(vec3(.16,.11,.08),vec3(1.),smoothstep(.10,.42,nv));\n#include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'wet'; return m;
+  m.customProgramCacheKey = () => 'wall'; return m;
 }
 
 // Клинопис: ряди клинців (орнамент, не текст)
@@ -46,7 +48,7 @@ export function barrel() {
   g.add(new THREE.Mesh(lathe(prof, 72), wet(new M({ map: wood, roughness: .55, side: THREE.DoubleSide }))));
   const top = tex(canvas(512, 512, (c) => { for (let i = 0; i < 9; i++) { c.fillStyle = `hsl(27 55% ${36 + R() * 10}%)`; c.fillRect(i * 57, 0, 57, 512); c.fillStyle = 'rgba(20,7,0,.75)'; c.fillRect(i * 57, 0, 3, 512); } c.fillStyle = 'rgba(38,12,0,.86)'; c.font = '150px Oi'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('1516', 256, 262, 400); }));
   for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.CircleGeometry(.80, 48), wet(new M({ map: top, roughness: .6 }))); m.rotation.x = s * -Math.PI / 2; m.position.y = s * 1.19; g.add(m); }
-  const iron = wet(new M({ color: '#55504a', metalness: .9, roughness: .42 }), .5);
+  const iron = wet(new M({ color: '#55504a', roughness: .8 }));
   for (const y of [-1.2, -.82, -.42, .42, .82, 1.2]) { const r = .80 + .24 * Math.cos(y / 1.3 * Math.PI / 2) ** .9; const m = new THREE.Mesh(lathe([[r - .02, -.075], [r + .022, -.075], [r + .03, 0], [r + .022, .075], [r - .02, .075]], 72), iron); m.position.y = y; g.add(m); }
   const h = new THREE.Group(); g.rotation.set(1.12, 0, .0); h.add(g); h.userData = { tilt: [.12, -.5], size: 2.75, knock: 'wood' }; return h;
 }
@@ -60,7 +62,7 @@ export function hop() {
   const m = new THREE.InstancedMesh(petal, wet(new M({ roughness: .62, side: THREE.DoubleSide })), list.length);
   list.forEach(([v, a], i) => { const rad = .52 * Math.pow(Math.sin(Math.PI * (.14 + v * .82)), .8) * (1.06 - .22 * v); O.position.set(Math.sin(a) * rad, .98 - v * 1.85, Math.cos(a) * rad); O.rotation.set(-.34 + v * .30, a, 0); const s = .66 * (.66 + .5 * Math.sin(Math.PI * (.18 + v * .7))); O.scale.set(s, s, s); O.updateMatrix(); m.setMatrixAt(i, O.matrix); m.setColorAt(i, c.setHSL(.205 + Math.random() * .03, .55, .34 + .13 * (1 - v) + Math.random() * .05)); });
   g.add(m);
-  const core = new THREE.Mesh(new THREE.SphereGeometry(.5, 20, 16).scale(.86, 1.75, .86), new M({ color: '#4c6414', roughness: .9 })); core.position.y = .1; g.add(core);
+  const core = new THREE.Mesh(new THREE.SphereGeometry(.5, 20, 16).scale(.86, 1.75, .86), wet(new M({ color: '#4c6414' }))); core.position.y = .1; g.add(core);
   const stem = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0, .9, 0), new THREE.Vector3(.05, 1.3, .02), new THREE.Vector3(-.12, 1.62, .05), new THREE.Vector3(.16, 1.86, 0)]), 16, .045, 8), wet(new M({ color: '#6d8a26', roughness: .7 }))); g.add(stem);
   const leafS = new THREE.Shape(); leafS.moveTo(0, 0); for (const [x, y, qx, qy] of [[.5, .25, .2, -.1], [.36, .42, .42, .30], [.72, .72, .6, .42], [.42, .74, .55, .76], [0, 1.35, .28, 1.1], [-.42, .74, -.28, 1.1], [-.72, .72, -.55, .76], [-.36, .42, -.6, .42], [-.5, .25, -.42, .30], [0, 0, -.2, -.1]]) leafS.quadraticCurveTo(qx, qy, x, y);
   const lg = new THREE.ShapeGeometry(leafS, 8), lp = lg.attributes.position; for (let i = 0; i < lp.count; i++) lp.setZ(i, -.22 * Math.abs(lp.getX(i)) + .10 * Math.sin(lp.getY(i) * 3)); lg.computeVertexNormals();
@@ -77,7 +79,7 @@ export function stele() {
     c.strokeStyle = '#000'; c.lineWidth = 7; c.strokeRect(W * .12, H * .32, W * .76, 1); // рельєф: той, хто стоїть, і той, хто сидить
     c.fillStyle = '#fff'; const fig = (x, sit) => { c.beginPath(); c.ellipse(x, H * .135, 24, 30, 0, 0, 7); c.fill(); c.beginPath(); c.roundRect(x - 30, H * .135 + 26, 60, sit ? 110 : 205, 22); c.fill(); if (sit) { c.beginPath(); c.roundRect(x - 84, H * .135 + 112, 112, 46, 14); c.fill(); c.beginPath(); c.roundRect(x - 84, H * .135 + 112, 38, 116, 12); c.fill(); c.fillRect(x - 10, H * .135 + 150, 64, 80); } c.lineWidth = 17; c.strokeStyle = '#fff'; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, H * .135 + 62); c.lineTo(x + (sit ? -74 : 62), H * .135 + 40); c.stroke(); }; fig(W * .31, false); fig(W * .68, true);
   }), false);
-  const h = new THREE.Group(); h.add(new THREE.Mesh(g, wet(new M({ color: '#5d5a60', roughness: .42, metalness: .1, bumpMap: b, bumpScale: 9 }), .9))); h.userData = { tilt: [.05, -.42], size: 3.0, knock: 'stone' }; return h;
+  const h = new THREE.Group(); h.add(new THREE.Mesh(g, wet(new M({ color: '#7b7468', roughness: .42, bumpMap: b, bumpScale: 9 })))); h.userData = { tilt: [.05, -.42], size: 3.0, knock: 'stone' }; return h;
 }
 
 export function tablet() {
@@ -106,26 +108,26 @@ export function kylix() {
   const pts = [[0, .16], [.5, .20], [1.0, .42], [1.28, .74], [1.32, .80], [1.28, .80], [1.02, .37], [.55, .10], [.16, .0], [.11, -.2], [.13, -.52], [.35, -.66], [.62, -.72], [.64, -.80], [0, -.80]].reverse();
   const g = lathe(new THREE.CatmullRomCurve3(pts.map((v) => new THREE.Vector3(v[0], v[1], 0)), false, 'catmullrom', .3).getPoints(90).map((v) => [Math.max(0, v.x), v.y]), 96);
   const map = tex(canvas(2048, 512, (c, W, H) => { // чорний лак і меандр
-    c.fillStyle = '#17100d'; c.fillRect(0, 0, W, H); const y0 = H * .515, hh = H * .105; c.fillStyle = '#d4642a'; c.fillRect(0, H - y0 - hh, W, hh); c.strokeStyle = '#17100d'; c.lineWidth = 6; const s = 32; for (let x = 0; x < W; x += s * 2) { const y = H - y0 - hh + 8, k = hh - 16; c.beginPath(); c.moveTo(x, y + k); c.lineTo(x, y); c.lineTo(x + s * 1.5, y); c.lineTo(x + s * 1.5, y + k * .68); c.lineTo(x + s * .6, y + k * .68); c.lineTo(x + s * .6, y + k * .36); c.moveTo(x, y + k); c.lineTo(x + s * 2, y + k); c.stroke(); }
-    c.fillStyle = '#d4642a'; c.fillRect(0, H * .12, W, 10); c.fillRect(0, H * .86, W, 9); }));
+    c.fillStyle = '#c26a36'; c.fillRect(0, 0, W, H); const y0 = H * .515, hh = H * .105; c.fillStyle = '#2a1710'; c.fillRect(0, H - y0 - hh, W, hh); c.strokeStyle = '#e08a4c'; c.lineWidth = 6; const s = 32; for (let x = 0; x < W; x += s * 2) { const y = H - y0 - hh + 8, k = hh - 16; c.beginPath(); c.moveTo(x, y + k); c.lineTo(x, y); c.lineTo(x + s * 1.5, y); c.lineTo(x + s * 1.5, y + k * .68); c.lineTo(x + s * .6, y + k * .68); c.lineTo(x + s * .6, y + k * .36); c.moveTo(x, y + k); c.lineTo(x + s * 2, y + k); c.stroke(); }
+    c.fillStyle = '#2a1710'; c.fillRect(0, H * .12, W, 10); c.fillRect(0, H * .86, W, 9); }));
   const mat = wet(new M({ map, roughness: .28, side: THREE.DoubleSide })), h = new THREE.Group(); h.add(new THREE.Mesh(g, mat));
-  for (const s of [-1, 1]) { const c = new THREE.CatmullRomCurve3([[1.12, .50, .26], [1.45, .62, .25], [1.78, .80, .16], [1.86, .86, 0], [1.78, .80, -.16], [1.45, .62, -.25], [1.12, .50, -.26]].map((v) => new THREE.Vector3(v[0] * s, v[1], v[2]))); h.add(new THREE.Mesh(new THREE.TubeGeometry(c, 40, .058, 10), wet(new M({ color: '#1a120e', roughness: .28 })))); }
+  for (const s of [-1, 1]) { const c = new THREE.CatmullRomCurve3([[1.12, .50, .26], [1.45, .62, .25], [1.78, .80, .16], [1.86, .86, 0], [1.78, .80, -.16], [1.45, .62, -.25], [1.12, .50, -.26]].map((v) => new THREE.Vector3(v[0] * s, v[1], v[2]))); h.add(new THREE.Mesh(new THREE.TubeGeometry(c, 40, .058, 10), wet(new M({ color: '#2a1710', roughness: .28 })))); }
   h.userData = { tilt: [.20, .3], size: 3.5, knock: 'clay' }; return h;
 }
 
 // Кран і стійка бару
 export function tap() {
-  const g = new THREE.Group(), chrome = new M({ color: '#f2e2c0', metalness: 1, roughness: .16 });
+  const g = new THREE.Group(), chrome = wet(new M({ color: '#c79a4b' }));
   const add = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
   add(lathe([[0, 0], [.085, 0], [.10, .03], [.10, .34], [.13, .38], [.13, .46], [.10, .50], [.10, .62], [0, .62]], 32), chrome); // носик
   add(new THREE.CylinderGeometry(.15, .15, .5, 32).rotateX(Math.PI / 2), chrome, 0, .62, -.1); add(new THREE.CylinderGeometry(.075, .1, 1.6, 24).rotateX(Math.PI / 2), chrome, 0, .62, -1.1); add(new THREE.SphereGeometry(.15, 24, 16), chrome, 0, .62, .15);
   const lever = new THREE.Group(); lever.position.set(0, .74, 0);
   const l1 = new THREE.Mesh(new THREE.CylinderGeometry(.035, .045, .3, 12).translate(0, .15, 0), chrome);
-  const l2 = new THREE.Mesh(lathe([[0, 0], [.07, 0], [.10, .05], [.085, .16], [.13, .62], [.16, .98], [.14, 1.12], [.07, 1.19], [0, 1.2]], 32), new M({ color: '#b3201a', roughness: .2 })); l2.position.y = .26;
+  const l2 = new THREE.Mesh(lathe([[0, 0], [.07, 0], [.10, .05], [.085, .16], [.13, .62], [.16, .98], [.14, 1.12], [.07, 1.19], [0, 1.2]], 32), wet(new M({ color: '#a8321f' }))); l2.position.y = .26;
   const ring = new THREE.Mesh(lathe([[.088, 0], [.115, .01], [.115, .05], [.09, .06]], 32), chrome); ring.position.y = .28; lever.add(l1, l2, ring); g.add(lever); g.userData.lever = lever; return g;
 }
 export function counter() {
   const R = rng(8), t = tex(canvas(1024, 256, (c, w, h) => { c.fillStyle = '#5b2c10'; c.fillRect(0, 0, w, h); for (let i = 0; i < 420; i++) { c.strokeStyle = `rgba(${R() < .6 ? '28,10,2' : '160,88,38'},${R() * .28})`; c.lineWidth = .6 + R() * 2.4; const y = R() * h, a = R() * 7; c.beginPath(); for (let x = 0; x <= w; x += 64) c.lineTo(x, y + Math.sin(x / 150 + a) * 4); c.stroke(); } }));
-  t.repeat.set(2, 1); const t2 = t.clone(); t2.repeat.set(2, 8); const g = new THREE.Group(), m = new M({ map: t, roughness: .24 });
-  const top = new THREE.Mesh(new THREE.BoxGeometry(34, .34, 5), m); top.position.set(0, -.17, -.6); const front = new THREE.Mesh(new THREE.BoxGeometry(34, 60, 1), new M({ map: t2, color: '#8d6a55', roughness: .6 })); front.position.set(0, -30.3, 1.1); g.add(top, front); return g;
+  t.repeat.set(2, 1); const t2 = t.clone(); t2.repeat.set(2, 8); const g = new THREE.Group(), m = wet(new M({ map: t }));
+  const top = new THREE.Mesh(new THREE.BoxGeometry(34, .34, 5), m); top.position.set(0, -.17, -.6); const front = new THREE.Mesh(new THREE.BoxGeometry(34, 60, 1), wet(new M({ map: t2, color: '#8d6a55' }))); front.position.set(0, -30.3, 1.1); g.add(top, front); return g;
 }

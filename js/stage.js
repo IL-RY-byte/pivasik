@@ -2,12 +2,12 @@
 import * as THREE from '../vendor/three.js';
 import { clamp, lerp, damp, smooth, easeInOut, rand, reduced, touch } from './util.js';
 import { bakeCells, bakeFoam, makeBackdrop, makeFoamWipe, makeBubbles, makeBell, Splash, Mug, makeStream } from './liquid.js';
-import { Painter, bakeCracks, makeHands } from './paint.js';
+import { Painter, bakeCracks, makeCuts } from './paint.js';
 import * as P from './props.js';
 
 const $ = (id) => document.getElementById(id);
 const H = 10, FOV = 30, D = H / 2 / Math.tan(FOV * Math.PI / 360);
-const PROPS = [['aBarrel', 'purity', 'barrel'], ['aHop', 'hops', 'hop'], ['aStele', 'law', 'stele'], ['aTablet', 'ninkasi', 'tablet'], ['aMortar', 'cave', 'mortar'], ['aKylix', 'plato', 'kylix']];
+const PROPS = [['aBarrel', 'purity', 'barrel', 'god', [.10, .16, -.10]], ['aHop', 'hops', 'hop', 'adam', [-.16, .02, .10]], ['aStele', 'law', 'stele', 'god', [.17, .30, .14]], ['aTablet', 'ninkasi', 'tablet', 'adam', [-.20, .26, -.16]], ['aMortar', 'cave', 'mortar', 'god', [.10, .26, .20]], ['aKylix', 'plato', 'kylix']]; // [рамка, розділ, річ, чия рука, де торкається й нахил]
 
 export class Stage {
   constructor(snd) {
@@ -30,22 +30,23 @@ export class Stage {
     r.toneMapping = THREE.NeutralToneMapping;
     const scene = this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(FOV, 1, 1, 60); this.cam.position.z = D;
     scene.environment = this.makeEnv(); scene.environmentIntensity = .9;
-    const cells = this.cells = bakeCells(r); P.caustic.cells.value = cells;
+    const cells = this.cells = bakeCells(r); P.wall.cells.value = cells;
     const froth = bakeFoam(touch ? 768 : 1024), back = this.back = makeBackdrop(cells, froth, bakeCracks(touch ? 768 : 1024)); this.bu = back.userData.u; scene.add(back);
     this.wipe = makeFoamWipe(cells, this.bu); scene.add(this.wipe);
     this.paint = new Painter(this.bu, touch, touch ? 0 : 4);
     const sun = new THREE.DirectionalLight('#ffe6bd', 1.5); sun.position.set(-4, 9, 8); scene.add(sun, sun.target);
     this.bub = makeBubbles(touch ? 300 : 760); this.bell = makeBell(150); this.splash = new Splash(touch ? 220 : 420); scene.add(this.bub, this.bell, this.splash.mesh);
-    this.mine = new Mug(cells, froth, touch); this.yours = new Mug(cells, froth, touch); this.gift = new Mug(cells, froth, touch); this.gift.set(.97, .95); this.gift.ink.value = this.yours.ink.value = 1; this.giftY = 1; this.giftV = 0; scene.add(this.gift.group, this.mine.group, this.yours.group, this.mine.shade, this.yours.shade);
+    this.mine = new Mug(cells, froth, touch); this.yours = new Mug(cells, froth, touch); this.gift = new Mug(cells, froth, touch); this.gift.set(.97, .95); this.giftY = 1; this.giftV = 0; scene.add(this.gift.group, this.mine.group, this.yours.group, this.mine.shade, this.yours.shade);
     this.tap = P.tap(); this.stream = makeStream(); this.counter = P.counter(); scene.add(this.tap, this.stream, this.counter);
-    const [hands] = await Promise.all([makeHands().catch(() => null), document.fonts.load('40px Oi', '1516'), document.fonts.load('40px Oi', 'До')]);
-    this.props = PROPS.map(([art, sec, make], i) => { const g = P[make](); scene.add(g); return { g, art, sec, i, spin: 0, v: 0, y: 1, vy: 0, live: false, s: 1, ...g.userData }; });
-    this.hands = hands ? [hands[0](), hands[1](), hands[0](), hands[1]()] : []; if (hands) scene.add(...this.hands);
+    const [cuts] = await Promise.all([makeCuts(), document.fonts.load('40px Oi', '1516'), document.fonts.load('40px Oi', 'До')]);
+    const cut = (n) => { const m = cuts[n]?.(); if (m) { scene.add(m); this.cuts.push(m); } return m; }; this.cuts = [];
+    this.props = PROPS.map(([art, sec, make, who, hold], i) => { const g = P[make](); scene.add(g); return { g, hand: who && cut(who), hold, art, sec, i, spin: 0, v: 0, y: 1, vy: 0, live: false, s: 1, ...g.userData }; });
+    this.hands = cuts.adam && cuts.god ? [cut('adam'), cut('god'), cut('adam'), cut('god')] : []; this.press = cut('god'); this.athens = cut('athens'); this.hera = cut('heraclitus'); this.epi = cut('epicurus');
     this.resize();
     addEventListener('resize', () => { if (innerWidth === this.vw && ($('lvh').clientHeight || innerHeight) === this.vh) this.measure(); else this.resize(); });
     new ResizeObserver(() => this.measure()).observe($('page'));
     // прогріти всі шейдери й текстури, щоб не смикалося під час занурення
-    scene.traverse((o) => { o.frustumCulled0 = o.frustumCulled; o.frustumCulled = false; }); this.wipe.visible = true; for (const h of this.hands) h.visible = true; this.mine.shade.visible = this.yours.shade.visible = true; this.mine.set(.5, .5); this.yours.set(1, 1);
+    scene.traverse((o) => { o.frustumCulled0 = o.frustumCulled; o.frustumCulled = false; }); this.wipe.visible = true; for (const h of this.cuts) h.visible = true; this.mine.shade.visible = this.yours.shade.visible = true; this.mine.set(.5, .5); this.yours.set(1, 1);
     this.paint.render(r, scene, this.cam); scene.traverse((o) => { o.frustumCulled = o.frustumCulled0; }); this.wipe.visible = false;
   }
 
@@ -56,7 +57,7 @@ export class Stage {
     const q = this.quality, pr = devicePixelRatio > 1.3 ? Math.min(devicePixelRatio, [2, 1.7, 1.4, 1.15, .9][q]) : devicePixelRatio * [1, 1, 1, .8, .7][q];
     this.renderer.setPixelRatio(pr); this.renderer.setSize(vw, ch); this.paint.setSize(Math.floor(vw * pr), Math.floor(ch * pr)); this.cam.aspect = vw / vh; this.cam.setViewOffset(vw, vh, 0, -m, vw, ch);
     const b = this.bu; b.res.value.set(Math.floor(vw * pr), Math.floor(ch * pr)); b.off.value = m; b.dpr.value = pr; this.bub.userData.u.view.value.set(this.W, H);
-    this.ms = this.portrait ? Math.min(1.34, this.W * .285) : 1.98; this.barY = this.portrait ? -2.45 : -3.35;
+    this.ms = this.portrait ? Math.min(1.34, this.W * .285) : 1.62; this.barY = this.portrait ? -2.75 : -3.75;
     this.measure();
   }
   measure() {
@@ -66,7 +67,7 @@ export class Stage {
     const f = this.foamY = R.hero.top + R.hero.h, e = this.botY = R.touch.top + this.vh * .09, span = e - f;
     this.kg = (R.purity.top - f - this.vh * .22) / span; this.bu.kg.value = this.kg; this.bu.kw.value = this.vh * .5 / span;
     const p = (k) => `${Math.round(f + span * k)}px`;
-    if (this.S.act === 'page') $('stage').style.background = `linear-gradient(#f6dcae ${f}px,#ffc73c ${f}px,#f3a21f ${p(this.kg)},#9a4a10 ${p(this.kg + .07)},#4a1c08 ${p(.8)},#241005 ${e}px,#bfc1bd ${e}px)`;
+    if (this.S.act === 'page') $('stage').style.background = `linear-gradient(#e6d3ab ${f}px,#dfa944 ${f}px,#c98a2c ${p(this.kg)},#7d4118 ${p(this.kg + .07)},#472411 ${p(.8)},#2b150a ${e}px,#b5b2a6 ${e}px)`;
   }
   ndcY(cy) { return 1 - (cy + this.over) / this.ch * 2; }
   wx(px) { return (px / this.vw - .5) * this.W; }
@@ -87,7 +88,7 @@ export class Stage {
     const dt = Math.min(raw, .04), { S } = this, page = S.act === 'page'; this.y = page ? scrollY : 0; S.t += dt;
     this.renderer.domElement.style.transform = `translate3d(0,${this.y - this.over}px,0)`; this.tune(raw);
     const t = S.t, u = this.bu, y0 = this.y, { vh } = this;
-    u.t.value = t; u.sy.value = y0; P.caustic.t.value = t; this.splash.u.t.value = t;
+    u.t.value = t; u.sy.value = y0; this.splash.u.t.value = t;
     u.yFoam.value = page ? this.foamY - y0 : -1e5; u.yBot.value = page ? this.botY - y0 : -1e5;
     S.cheer = damp(S.cheer, 0, 1.6, dt); u.cheer.value = S.cheer;
     if (page) this.pageFrame(dt, t, y0); else this.introFrame(dt, t);
@@ -103,14 +104,18 @@ export class Stage {
 
   introFrame(dt, t) {
     const { S, mine, yours, tap, stream, snd, ms } = this, full = S.act === 'full' || S.act === 'dive';
-    for (const p of this.props) p.g.visible = false; for (const h of this.hands) h.visible = false; this.bell.visible = this.gift.group.visible = false; this.bell.visible = this.yours.group.visible = false;
+    for (const p of this.props) p.g.visible = false; for (const h of this.cuts) h.visible = false; this.bell.visible = this.gift.group.visible = false; this.bell.visible = this.yours.group.visible = false;
     this.counter.visible = tap.visible = mine.group.visible = true;
     this.splash.u.low.value = this.barY - .25; const x = this.portrait ? -.28 * ms : -.25; this.counter.position.set(0, this.barY, 0);
     mine.shade.visible = true; yours.shade.visible = false; mine.shade.position.set(x, this.barY + .012, -.5); mine.shade.scale.setScalar(ms); mine.group.position.set(x, this.barY + .03, -.5); mine.group.scale.setScalar(ms); mine.group.rotation.set(.10, -.35 + this.ptr.nx * .12, 0);
     const ts = ms * (this.portrait ? .58 : .84), ny = this.barY + ms * 2.9; tap.scale.setScalar(ts); tap.position.set(x, ny, -.5);
-    S.flow = damp(S.flow, (S.act === 'pour' && S.hold) || full ? 1 : 0, 9, dt); tap.userData.lever.rotation.x = -.12 + S.flow * .75;
+    S.flow = damp(S.flow, (S.act === 'pour' && S.hold) || full ? 1 : 0, 9, dt); const lv = tap.userData.lever, hp = this.press; lv.rotation.x = -.10; lv.rotation.z = -.10 + S.flow * .62;
+    if (hp) { // Божий палець тисне на кран; поки не лиєш, між ними той самий проміжок
+      const a = lv.rotation.z, gap = this.gap = damp(this.gap ?? 2.2, S.act === 'load' ? 2.2 : S.hold || full ? 0 : .42 + Math.sin(t * 1.3) * .05, S.hold ? 16 : 5, dt), w = this.portrait ? Math.max(this.W * .95, ms * 3) : Math.max(this.W * .60, ms * 3.6);
+      hp.visible = true; hp.scale.setScalar(w); hp.rotation.z = (this.portrait ? -.10 : -.27) + S.flow * .05 + Math.sin(t * .8) * .006; hp.position.set(x + ts * (.15 - Math.sin(a) * 1.22) + gap, ny + ts * (.74 + Math.cos(a) * 1.22) + gap * .12, -.2);
+    }
     if (S.act === 'pour') {
-      S.level = clamp(S.level + S.flow * dt * .27); S.foam = damp(S.foam, S.flow > .1 ? .30 + S.level * .62 : .24 * smooth(0, .12, S.level), S.flow > .1 ? 2.4 : .35, dt);
+      S.level = clamp(S.level + S.flow * dt * .2); S.foam = damp(S.foam, S.flow > .1 ? .30 + S.level * .62 : .24 * smooth(0, .12, S.level), S.flow > .1 ? 2.4 : .35, dt);
       $('pour').style.setProperty('--p', S.level); if (S.level >= .9) this.onFull();
     } else if (full) { S.level = damp(S.level, .97, 3, dt); S.foam = damp(S.foam, 1.12, 3, dt); }
     mine.set(S.level, S.foam); mine.u.t.value = t; mine.u.fz.value = 1 + S.flow;
@@ -124,18 +129,25 @@ export class Stage {
   }
 
   pageFrame(dt, t, y0) {
-    const { S, rects: R, vw, vh, W, mine, yours, ptr, splash } = this;
+    const { S, rects: R, vw, vh, W, mine, yours, ptr, splash } = this; if (this.press) this.press.visible = false; if (this.athens) this.athens.visible = false;
     this.wipe.visible = this.tap.visible = this.stream.visible = false;
     if (this.poured) { this.snd.pour(0, 1); this.poured = false; splash.u.low.value = -99; for (let i = 0; i < splash.n; i++) splash.p.setW(i, -99); splash.p.needsUpdate = true; }
     // речі пірнають, коли доходить їхня черга
     for (const p of this.props) {
-      const r = R[p.art]; p.g.visible = this.seen(R[p.sec], 260) && y0 + vh > R[p.sec].top + vh * .12; if (!p.g.visible) { if (y0 + vh < R[p.sec].top) p.live = false; continue; }
-      const fit = p.s = Math.min(r.h / vh * H * .94 / p.size, r.w / vw * W * .92 / p.size), x = this.wx(r.x), y = this.wy(r.y - y0); p.px = p.size * fit / H * vh;
+      const r = R[p.art]; p.g.visible = this.seen(R[p.sec], 260) && y0 + vh > R[p.sec].top + vh * .12; if (p.hand) p.hand.visible = false; if (!p.g.visible) { if (y0 + vh < R[p.sec].top) p.live = false; continue; }
+      let fit = Math.min(r.h / vh * H * .94 / p.size, r.w / vw * W * .92 / p.size), x = this.wx(r.x), y = this.wy(r.y - y0); const pl = !p.hand && p.art === 'aKylix' && this.athens;
+      if (p.hand) { fit *= .86; x -= Math.sign(p.hold[0]) * .05 * W * (this.portrait ? 1 : .6); }
+      if (pl) { // Платон крутить кілік на пальці
+        const bh = r.h / vh * H, w = Math.min(bh / 1.04, r.w / vw * W / 1.14), left = x - w * .43, bot = y - bh * .5; pl.visible = this.seen(R[p.sec], 60); pl.scale.setScalar(w); pl.position.set(left + w * .5, bot, 0); fit = w * .42 / 3.5; x = left + w * .052; y = bot + w * (pl.userData.r - .088) + fit * .82;
+      }
+      p.s = fit; p.px = p.size * fit / H * vh;
       if (!p.live && r.y - y0 < vh * .86) { p.live = true; p.y = reduced ? 0 : 1; p.vy = 0; p.v = reduced ? 0 : 3.5; this.snd.plunge(.8); }
       if (!p.live) { p.g.visible = false; continue; }
       p.vy += (-p.y * 15 - p.vy * 4.6) * dt; p.y += p.vy * dt; p.v += (Math.round(p.spin / 6.2832) * 6.2832 - p.spin) * 2.2 * dt; p.v = damp(p.v, 0, 1.9, dt); p.spin += p.v * dt;
       if (Math.abs(p.vy) > .7 && Math.random() < .6) splash.fizz(x + rand(-.4, .4) * fit * p.size, y + p.y * 7 + .4 * fit, 3, .3);
       const k = (r.y - y0) / vh - .5, [rx, ry] = p.tilt; p.g.scale.setScalar(fit);
+      if (pl) { p.turn = (p.turn || 0) + dt * 1.3; p.g.position.set(x, y + p.y * 7, 0); p.g.rotation.set(.16 + Math.sin(t * 1.7) * .03, p.turn + p.spin, Math.sin(t * 2.1) * .05 + p.y * .7); continue; }
+      const hd = p.hand; if (hd) { const [hx, hy, ha] = p.hold, sd = Math.sign(hx), w = Math.max(W * (this.portrait ? .74 : .40), p.size * fit * .95), far = reduced ? 0 : (p.y * 1.5 + smooth(.55, 1.05, (r.y - y0) / vh) * .5) * W * .22 + Math.sin(t * .8 + p.i) * .05; hd.visible = true; hd.scale.setScalar(w); hd.rotation.z = ha + Math.sin(t * .6 + p.i) * .012 - p.v * .010; hd.position.set(x + hx * p.size * fit + sd * Math.max(0, far), y + hy * p.size * fit + Math.sin(t * .9 + p.i) * .10, 0); }
       p.g.position.set(x, y + p.y * 7 + Math.sin(t * .9 + p.i) * .10, 0);
       p.g.rotation.set(rx + Math.sin(t * .7 + p.i * 2) * .06 - k * .45 + (ptr.on ? -ptr.ny * .12 : 0), ry + p.spin + Math.sin(t * .5 + p.i) * .16 + k * .7 + ptr.nx * .25, Math.sin(t * .6 + p.i * 3) * .06 + p.y * .7);
     }
@@ -148,9 +160,8 @@ export class Stage {
     this.touchFrame(dt, t, y0);
     // золотий пльзенський, а внизу два кухлі на стійці
     const pm = R.aMug, tb = R.table, atEnd = this.seen(R.end, 100); mine.u.t.value = yours.u.t.value = t; mine.u.fz.value = 1;
-    this.counter.visible = mine.shade.visible = yours.shade.visible = atEnd; yours.group.visible = atEnd; mine.group.visible = atEnd || this.seen(R.pilsner, 100);
+    this.counter.visible = mine.shade.visible = yours.shade.visible = atEnd; yours.group.visible = atEnd; mine.group.visible = atEnd || this.seen(R.pilsner, 100); this.company(t, y0, dt);
     if (!atEnd && this.hands[2]) this.hands[2].visible = this.hands[3].visible = false;
-    mine.ink.value = atEnd ? 1 : 0;
     if (atEnd) {
       const floor = this.wy(tb.top + tb.h * .95 - y0), s = Math.min(tb.h / vh * H * .80 / 3.1, W * .95 / 6.4); this.counter.position.y = floor; splash.u.low.value = floor - .25; this.ts = s;
       this.bu.lamp.value.set(.5, (tb.top + tb.h * .35 - y0) / vh);
@@ -164,9 +175,18 @@ export class Stage {
         const w = Math.max(W * .52, 5.2 * s), hx = dx - sway * s + 1.36 * s, hy = floor + lift + sway * s * .5 + 1.12 * s; ha.visible = hg.visible = !this.portrait; ha.scale.setScalar(w); hg.scale.setScalar(w);
         ha.position.set(-hx, hy, .2); hg.position.set(hx, hy, .2); ha.rotation.z = -.05 - k * .10 + Math.sin(t * .8) * .008; hg.rotation.z = .06 + k * .10 + Math.sin(t * .7 + 1) * .008;
       }
-    } else if (mine.group.visible) {
+    } else if (this.seen(R.pilsner, 100)) {
       const s = Math.min(pm.h / vh * H * .86 / 2.9, pm.w / vw * W * .9 / 2.75), sp = this.mugSpin = damp(this.mugSpin || 0, 0, 1.2, dt);
       mine.set(1, 1); mine.group.scale.setScalar(s); mine.group.position.set(this.wx(pm.x) - .34 * s, this.wy(pm.y - y0) - 1.45 * s + Math.sin(t * .9) * .08, 0); mine.group.rotation.set(.16, -.45 + Math.sin(t * .5) * .22 + ptr.nx * .25 + sp, Math.sin(t * .7) * .04);
+    }
+  }
+  // Геракліт п’є сам, Епікур знає, з ким: обидва з «Афінської школи», а кухлі вже наші
+  company(t, y0, dt) {
+    const { rects: R, vw, vh, W, mine, yours } = this; this.soloSpin = damp(this.soloSpin || 0, 0, 1.4, dt);
+    for (const [pic, art, mug, u, v, h, rot] of [[this.hera, 'aHera', mine, .90, .44, .23, .25], [this.epi, 'aEpi', yours, .17, .60, .37, -.18]]) {
+      if (!pic) continue; const r = R[art], on = pic.visible = this.seen(r, 40); if (!on) continue;
+      const q = pic.userData.r, w = Math.min(r.h / vh * H / q * .98, r.w / vw * W * .94), x = this.wx(r.x), bot = this.wy(r.y - y0) - w * q * .5, s = w * q * h / 3.05, g = mug.group; pic.scale.setScalar(w); pic.position.set(x, bot, 0); pic.rotation.z = Math.sin(t * .5) * .004;
+      g.visible = true; mug.set(.97, .95); mug.u.t.value = t; g.scale.setScalar(s); g.position.set(x + (u - .5) * w, bot + (1 - v) * w * q, .1); g.rotation.set(.14, rot + this.soloSpin, 0);
     }
   }
   // Створення: руки тягнуться одна до одної, а в проміжок стає кухоль

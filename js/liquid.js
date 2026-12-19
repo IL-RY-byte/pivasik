@@ -57,28 +57,17 @@ vec3 foam(vec2 p,sampler2D cells){ // p у пікселях
   return mix(c,vec3(.97,.84,.60),.30)*(.80+.34*n);
 }`;
 
-// Тло всієї сторінки: піна → пиво, що темнішає з глибиною → паб
+// Тло всієї сторінки: піна → пиво, що темнішає з глибиною → гола штукатурка
 export function makeBackdrop(cells, froth, cracks) {
   const u = {
     res: { value: new THREE.Vector2(1, 1) }, off: { value: 0 }, dpr: { value: 1 }, t: { value: 0 }, cells: { value: cells }, froth: { value: froth }, cracks: { value: cracks },
     yFoam: { value: -1e5 }, yBot: { value: -1e5 }, kg: { value: .3 }, kw: { value: .07 }, lamp: { value: new THREE.Vector2(.5, .4) }, sy: { value: 0 }, cheer: { value: 0 },
-    c0: { value: new THREE.Color('#ffcf45') }, c1: { value: new THREE.Color('#f6a81f') }, c2: { value: new THREE.Color('#8c3c08') }, c3: { value: new THREE.Color('#3b1405') }, c4: { value: new THREE.Color('#1a0802') },
+    c0: { value: new THREE.Color('#efbc52') }, c1: { value: new THREE.Color('#dc942c') }, c2: { value: new THREE.Color('#82401a') }, c3: { value: new THREE.Color('#40200f') }, c4: { value: new THREE.Color('#241108') },
   };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false, uniforms: u,
     vertexShader: 'void main(){gl_Position=vec4(position.xy,1.,1.);}',
     fragmentShader: `uniform vec2 res,lamp;uniform float off,dpr,t,yFoam,yBot,kg,kw,sy,cheer;uniform sampler2D cells;uniform vec3 c0,c1,c2,c3,c4;${FOAM}${PLASTER}
-    float h21(vec2 p){p=mod(p,289.);vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-    vec3 pub(vec2 px,vec2 R){ // кахляна стіна під лампою
-      vec2 s=vec2(112.,54.),p=px+vec2(R.x*-.5,0.);float row=floor(p.y/s.y);p.x+=mod(row,2.)*s.x*.5;
-      vec2 id=vec2(floor(p.x/s.x),row),f=fract(p/s);vec2 e=min(f,1.-f)*s;float g=min(e.x,e.y);
-      float r=h21(id+7.);vec3 c=mix(vec3(.010,.060,.042),vec3(.022,.115,.080),r);
-      float gl=texture2D(cells,(px+r*400.)/900.).b;
-      c*=.75+.6*gl;c+=vec3(.10,.13,.10)*smoothstep(7.,2.5,abs(f.y*s.y-5.))*smoothstep(2.,14.,e.x)*(.3+.7*r)*.5;
-      c*=mix(.28,1.,smoothstep(.6,2.6,g));
-      vec2 q=(px-lamp*R)/max(R.x*.75,R.y*.8);float l=exp(-dot(q,q)*3.2);
-      return c*(.10+1.75*l*(1.+cheer*.5))*mix(vec3(1.),vec3(1.5,1.02,.62),l)+vec3(.075,.036,.008)*l*l*(1.+cheer);
-    }
     void main(){
       vec2 px=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)/dpr-vec2(0.,off),R=res/dpr-vec2(0.,2.*off);
       vec2 w=vec2(px.x,px.y+sy);vec3 col;
@@ -94,14 +83,16 @@ export function makeBackdrop(cells, froth, cracks) {
         float a=(px.x-R.x*.35)/R.x+(px.y/R.y)*.22;
         float ray=texture2D(cells,vec2(a*.55+t*.006,t*.009)).b*.6+texture2D(cells,vec2(a*1.3-t*.010,.5+t*.006)).b*.4;
         ray=smoothstep(.46,.72,ray)*smoothstep(1.25,-.1,px.y/R.y);
-        col+=col*ray*mix(.75,1.15,k);
-        vec2 q=px/R-vec2(.5,.35);float vg=clamp(dot(q,q)*1.1,0.,1.);col*=mix(vec3(1.08),vec3(.80,.52,.22),vg);
+        col+=col*ray*mix(.42,.8,k);
+        float gz=texture2D(cells,vec2(w.x/760.,w.y/210.)).b;col*=.74+.52*smoothstep(.34,.66,gz); // вохра лягла нерівно, крізь неї видно стіну
+        col=mix(col,vec3(.60,.46,.28)*dot(col,vec3(.5,.45,.05))*1.5,.30*smoothstep(.52,.70,gz));
+        vec2 q=px/R-vec2(.5,.35);float vg=clamp(dot(q,q)*1.1,0.,1.);col*=mix(vec3(1.06),vec3(.78,.58,.36),vg);
         col+=vec3(1.,.72,.3)*.30*smoothstep(130.,0.,px.y-edge)*step(-1e4,yFoam);
         float gl=yb-px.y; // товсте скляне дно збирає світло
         col+=vec3(1.,.50,.12)*(.55*smoothstep(90.,0.,gl)*smoothstep(0.,16.,gl)+.9*smoothstep(5.,0.,abs(gl-20.)))*(.5+.7*texture2D(cells,vec2(px.x/700.+t*.01,.3)).b);
       }else{
-        bool fr=yBot>-9e4;col=fr?plaster(w,px,R,lamp):pub(px,R);float d=px.y-yb;
-        if(d<74.){float n=texture2D(cells,vec2(px.x/900.,.7)).b;vec3 g=vec3(.10,.17,.13)+vec3(.9,.95,.85)*(smoothstep(3.,0.,abs(d-3.))*.8+smoothstep(9.,0.,abs(d-60.))*.35*n+smoothstep(2.,0.,abs(d-72.))*.5)+vec3(.8,.38,.08)*smoothstep(40.,0.,d)*.5*n;col=mix(g,col*1.4,fr?.45:.25);}
+        col=plaster(w,px,R,lamp)*(1.+cheer*.12);float d=px.y-yb;
+        if(d<74.){float n=texture2D(cells,vec2(px.x/900.,.7)).b;vec3 g=vec3(.10,.17,.13)+vec3(.9,.95,.85)*(smoothstep(3.,0.,abs(d-3.))*.8+smoothstep(9.,0.,abs(d-60.))*.35*n+smoothstep(2.,0.,abs(d-72.))*.5)+vec3(.8,.38,.08)*smoothstep(40.,0.,d)*.5*n;col=mix(g,col*1.4,.45);}
         else col*=mix(.45,1.,smoothstep(74.,150.,d));
       }
       gl_FragColor=vec4(col,1.);${OUT}
@@ -232,7 +223,7 @@ function mugGeo(touch) {
 export class Mug {
   constructor(cells, froth, touch) {
     const G = mugGeo(touch); this.group = new THREE.Group(); this.u = { t: { value: 0 }, cells: { value: cells }, froth: { value: froth }, rim: { value: 9 }, lvl: { value: 0 }, fz: { value: 1 } };
-    this.ink = { value: 0 }; // на світлій штукатурці скло обведене темним, як на фресці
+    this.ink = { value: 1 }; // скло обведене темним, як на фресці
     const glass = (side) => new THREE.ShaderMaterial({
       ...PREMUL, side, uniforms: { ink: this.ink }, vertexShader: VTX,
       fragmentShader: `${VN}uniform float ink;${STUDIO}void main(){vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.),V=normalize(cameraPosition-w);float nv=abs(dot(N,V));
