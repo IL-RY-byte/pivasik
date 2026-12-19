@@ -54,7 +54,7 @@ function onScroll() {
   const [a, ya] = marks[i], [b, yb] = marks[i + 1], last = marks[marks.length - 1][0], bot = stage.botY ?? R.end.top;
   const t = mid > bot ? 'зараз' : mid > last + R.cave.h * .55 ? 'поза часом' : year(lerp(ya, yb, smooth(.12, .88, clamp((mid - a) / (b - a)))));
   if (t !== shown) { shown = t; $('depth').textContent = t; } $('depth').classList.toggle('quiet', !/\d/.test(t)); $('depth').classList.toggle('on', scrollY > vh * .35);
-  const tn = scrollY + 40 < R.purity.top - vh * .1 ? 'light' : 'dark'; if (tn !== tone) { tone = tn; body.dataset.tone = tn; document.querySelector('meta[name=theme-color]').content = tn === 'light' ? '#f3c05a' : '#2a0f04'; }
+  const top = scrollY + 40, tn = top < R.purity.top - vh * .1 || (top > bot + vh * .09 && top < (R.table ? R.table.top + R.table.h * .9 : R.end.top)) ? 'light' : 'dark'; if (tn !== tone) { tone = tn; body.dataset.tone = tn; document.querySelector('meta[name=theme-color]').content = tn === 'light' ? (top > bot ? '#c3c4bf' : '#f3c05a') : '#2a0f04'; }
   snd.setDepth(mid > bot ? 0 : gl ? stage.depth() * .95 : .3);
 }
 addEventListener('scroll', onScroll, { passive: true });
@@ -85,6 +85,7 @@ addEventListener('pointerup', (e) => {
   const p = tap; tap = null; if (!p || S.act !== 'page' || !gl || e.timeStamp - p.t > 600 || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 14) return;
   const x = stage.wx(e.clientX), y = stage.wy(e.clientY), o = stage.pick(e.clientX, e.clientY, e.pointerType === 'mouse' ? 0 : 26);
   if (o) { navigator.vibrate?.(15); stage.poke(o, x < o.g.position.x ? 1 : -1); return; }
+  const gt = stage.rects.aTouch; if (Math.abs(e.clientY + scrollY - gt.y) < gt.h / 2) { stage.giftSpin = (stage.giftSpin || 0) + Math.PI * 2; stage.giftV -= 3; stage.splash.drops(0, y, 24, 3.5); snd.clink(); navigator.vibrate?.(20); return; }
   const r = stage.rects.aMug, yy = e.clientY + scrollY; if (Math.abs(e.clientX - r.x) < r.w / 2 && Math.abs(yy - r.y) < r.h / 2) { stage.mugSpin = (stage.mugSpin || 0) + Math.PI * 2; snd.clink(); }
   if (yy > stage.foamY && yy < stage.botY) { stage.splash.fizz(x, y, 26, .35); snd.fizz(7); } else if (yy < stage.foamY) snd.fizz(3);
 });
@@ -100,15 +101,15 @@ table.addEventListener('pointercancel', () => { grab = null; S.drag = 0; });
 
 let dealt = false, pick = -1;
 function deal() {
-  if (dealt) return; dealt = true; snd.tada(); $('clink').hidden = true; $('endLead').textContent = 'Будьмо!'; $('endLead').classList.add('cheers');
+  if (dealt) return; dealt = true; snd.tada(); $('clink').hidden = true; $('endLead').textContent = 'Дзень!'; $('endLead').classList.add('cheers');
   setTimeout(() => { $('deal').hidden = false; $('deal').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' }); }, reduced ? 0 : 750);
 }
 stage.onClink = deal;
 
 const hi = `Привіт! ${guest ? `Це ${guest}. ` : ''}`, tg = (t) => `https://t.me/${CFG.telegram.replace('@', '')}?text=${encodeURIComponent(t)}`;
-const refresh = () => { $('send').href = tg(`${hi}То що, по пиву? Я за! ${pick < 0 ? 'Коли зручно?' : CFG.when[pick][1]}${$('na').checked ? ' Мені безалкогольне.' : ''}`); };
+const refresh = () => { $('send').href = tg(`${hi}То що, по пиву? Я за! ${pick < 0 ? 'Коли зручно?' : CFG.when[pick][1]}`); };
 CFG.when.forEach(([label], i) => { const b = el('button', label); b.type = 'button'; b.setAttribute('aria-pressed', false); b.onclick = () => { pick = pick === i ? -1 : i; [...$('when').children].forEach((c, k) => c.setAttribute('aria-pressed', k === pick)); snd.plip(.25, 520); refresh(); }; $('when').append(b); });
-$('na').onchange = refresh; $('send').textContent = `Написати ${CFG.toWhom}`; $('place').textContent = CFG.place ? `Де: ${CFG.place}` : 'Місце вигадаємо разом';
+$('send').textContent = CFG.button; $('place').textContent = CFG.place ? `Де: ${CFG.place}` : 'Місце вигадаємо разом';
 $('no').href = tg(`${hi}Цього разу не вийде, але наступний кухоль за мною.`); refresh();
 
 // ═════ старт ═════

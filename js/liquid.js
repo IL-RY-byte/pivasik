@@ -1,6 +1,7 @@
 // Рідина, піна, скло, бульбашки: усі шейдери в одному місці.
 import * as THREE from '../vendor/three.js';
 import { rand, rng } from './util.js';
+import { PLASTER } from './paint.js';
 
 const OUT = `
 #include <tonemapping_fragment>
@@ -57,16 +58,16 @@ vec3 foam(vec2 p,sampler2D cells){ // p у пікселях
 }`;
 
 // Тло всієї сторінки: піна → пиво, що темнішає з глибиною → паб
-export function makeBackdrop(cells, froth) {
+export function makeBackdrop(cells, froth, cracks) {
   const u = {
-    res: { value: new THREE.Vector2(1, 1) }, off: { value: 0 }, dpr: { value: 1 }, t: { value: 0 }, cells: { value: cells }, froth: { value: froth },
+    res: { value: new THREE.Vector2(1, 1) }, off: { value: 0 }, dpr: { value: 1 }, t: { value: 0 }, cells: { value: cells }, froth: { value: froth }, cracks: { value: cracks },
     yFoam: { value: -1e5 }, yBot: { value: -1e5 }, kg: { value: .3 }, kw: { value: .07 }, lamp: { value: new THREE.Vector2(.5, .4) }, sy: { value: 0 }, cheer: { value: 0 },
     c0: { value: new THREE.Color('#ffcf45') }, c1: { value: new THREE.Color('#f6a81f') }, c2: { value: new THREE.Color('#8c3c08') }, c3: { value: new THREE.Color('#3b1405') }, c4: { value: new THREE.Color('#1a0802') },
   };
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     depthTest: false, depthWrite: false, uniforms: u,
     vertexShader: 'void main(){gl_Position=vec4(position.xy,1.,1.);}',
-    fragmentShader: `uniform vec2 res,lamp;uniform float off,dpr,t,yFoam,yBot,kg,kw,sy,cheer;uniform sampler2D cells;uniform vec3 c0,c1,c2,c3,c4;${FOAM}
+    fragmentShader: `uniform vec2 res,lamp;uniform float off,dpr,t,yFoam,yBot,kg,kw,sy,cheer;uniform sampler2D cells;uniform vec3 c0,c1,c2,c3,c4;${FOAM}${PLASTER}
     float h21(vec2 p){p=mod(p,289.);vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
     vec3 pub(vec2 px,vec2 R){ // кахляна стіна під лампою
       vec2 s=vec2(112.,54.),p=px+vec2(R.x*-.5,0.);float row=floor(p.y/s.y);p.x+=mod(row,2.)*s.x*.5;
@@ -99,8 +100,8 @@ export function makeBackdrop(cells, froth) {
         float gl=yb-px.y; // товсте скляне дно збирає світло
         col+=vec3(1.,.50,.12)*(.55*smoothstep(90.,0.,gl)*smoothstep(0.,16.,gl)+.9*smoothstep(5.,0.,abs(gl-20.)))*(.5+.7*texture2D(cells,vec2(px.x/700.+t*.01,.3)).b);
       }else{
-        col=pub(px,R);float d=px.y-yb;
-        if(d<74.){float n=texture2D(cells,vec2(px.x/900.,.7)).b;vec3 g=vec3(.10,.17,.13)+vec3(.9,.95,.85)*(smoothstep(3.,0.,abs(d-3.))*.8+smoothstep(9.,0.,abs(d-60.))*.35*n+smoothstep(2.,0.,abs(d-72.))*.5)+vec3(.8,.38,.08)*smoothstep(40.,0.,d)*.5*n;col=mix(g,col*1.4,.25);}
+        bool fr=yBot>-9e4;col=fr?plaster(w,px,R,lamp):pub(px,R);float d=px.y-yb;
+        if(d<74.){float n=texture2D(cells,vec2(px.x/900.,.7)).b;vec3 g=vec3(.10,.17,.13)+vec3(.9,.95,.85)*(smoothstep(3.,0.,abs(d-3.))*.8+smoothstep(9.,0.,abs(d-60.))*.35*n+smoothstep(2.,0.,abs(d-72.))*.5)+vec3(.8,.38,.08)*smoothstep(40.,0.,d)*.5*n;col=mix(g,col*1.4,fr?.45:.25);}
         else col*=mix(.45,1.,smoothstep(74.,150.,d));
       }
       gl_FragColor=vec4(col,1.);${OUT}
@@ -231,12 +232,13 @@ function mugGeo(touch) {
 export class Mug {
   constructor(cells, froth, touch) {
     const G = mugGeo(touch); this.group = new THREE.Group(); this.u = { t: { value: 0 }, cells: { value: cells }, froth: { value: froth }, rim: { value: 9 }, lvl: { value: 0 }, fz: { value: 1 } };
+    this.ink = { value: 0 }; // на світлій штукатурці скло обведене темним, як на фресці
     const glass = (side) => new THREE.ShaderMaterial({
-      ...PREMUL, side, uniforms: {}, vertexShader: VTX,
-      fragmentShader: `${VN}${STUDIO}void main(){vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.),V=normalize(cameraPosition-w);float nv=abs(dot(N,V));
+      ...PREMUL, side, uniforms: { ink: this.ink }, vertexShader: VTX,
+      fragmentShader: `${VN}uniform float ink;${STUDIO}void main(){vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.),V=normalize(cameraPosition-w);float nv=abs(dot(N,V));
         float f=.05+.95*pow(1.-nv,4.);vec3 r=studio(reflect(-V,N));vec3 c=r*(f*1.5+.10);float edge=smoothstep(.42,.0,nv);
         c+=vec3(.012,.03,.022)*edge;float a=clamp(edge*.34+max(c.r,max(c.g,c.b))*.85,0.,.94);gl_FragColor=vec4(c/max(a,.02),1.);${OUT}
-        gl_FragColor=vec4(gl_FragColor.rgb*a,a);}`,
+        gl_FragColor=vec4(gl_FragColor.rgb*a,a);float d=ink*(.80*smoothstep(.40,.06,nv)+.13);gl_FragColor=vec4(mix(gl_FragColor.rgb,vec3(.23,.20,.15)*d,d*(1.-a*.5)),max(a,d));}`,
     });
     const back = new THREE.Mesh(G.glass, glass(THREE.BackSide)), front = new THREE.Mesh(G.glass, glass(THREE.FrontSide)), hb = new THREE.Mesh(G.handle, glass(THREE.BackSide)), hf = new THREE.Mesh(G.handle, glass(THREE.FrontSide));
     back.renderOrder = hb.renderOrder = 8; front.renderOrder = hf.renderOrder = 14;

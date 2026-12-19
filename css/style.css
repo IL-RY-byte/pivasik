@@ -86,20 +86,22 @@ blockquote.big{font-size:clamp(2.9rem,7.6vw,8rem);line-height:.98;letter-spacing
 .verdict{font-weight:800;font-size:1.3em;min-height:2.9em}
 
 /* фінал */
-#end{min-height:100svh;display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:24vh}
-.ask-big{font-size:clamp(3.3rem,11.5vw,12.5rem);line-height:.92;max-width:none;margin:0;color:var(--cream);text-shadow:0 .05em 0 #0009}
-#endLead.cheers{font:400 clamp(2rem,4.4vw,4.2rem)/1.1 Oi,serif;color:var(--gold);animation:surface .6s both cubic-bezier(.2,1.5,.4,1)}
+#touch{text-align:center;display:grid;justify-items:center;padding-block:15vh 6vh;color:var(--malt)}
+#touch .art{width:100vw;margin-inline:calc(var(--pad)*-1);height:min(68vh,50vw)}
+#touch h2{max-width:none;margin-top:0}#touch p{max-width:27em;margin-top:.7em;text-wrap:balance}
+#end{min-height:100svh;display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:14vh;color:var(--malt)}
+.ask-big{font-size:clamp(3.3rem,11.5vw,12.5rem);line-height:.92;max-width:none;margin:0;color:#4d1a05;text-shadow:0 .012em 0 #fff8}
+#endLead.cheers{font:400 clamp(2rem,4.4vw,4.2rem)/1.1 Oi,serif;color:var(--red);animation:surface .6s both cubic-bezier(.2,1.5,.4,1)}
 #table{width:100%;height:min(64vh,42rem);margin-top:1rem;touch-action:pan-y;cursor:grab;display:flex;justify-content:center;align-items:flex-end;-webkit-user-select:none;user-select:none}
 #clink{transform:translateY(60%);z-index:1}
-#plan{width:100%;display:grid;justify-items:center;gap:1.1rem;padding:5.2rem 0 max(2rem,env(safe-area-inset-bottom))}
+#plan{width:100%;display:grid;justify-items:center;gap:1.1rem;color:var(--cream);padding:5.2rem 0 max(2rem,env(safe-area-inset-bottom))}
 #deal{display:grid;justify-items:center;gap:1.3rem;animation:rise .6s both cubic-bezier(.2,1.2,.4,1)}
 @keyframes rise{from{opacity:0;transform:translateY(40px)}}
 h3{font-weight:800;font-size:clamp(1.9rem,4vw,3.4rem);line-height:1.1}
 .chips{display:flex;flex-wrap:wrap;gap:.7rem;justify-content:center}
 .chips button{border:0;border-radius:12px;background:#fff0d2;color:var(--malt);font-weight:800;padding:.75em 1.1em;cursor:pointer;box-shadow:0 .2em 0 #0007;transition:transform .12s,background .2s}
 .chips button[aria-pressed=true]{background:var(--gold);transform:translateY(.12em) rotate(-2deg)}
-.na{display:flex;gap:.7em;align-items:center;cursor:pointer;padding:.4em 0;text-align:left}
-.na input{width:1.35em;height:1.35em;accent-color:var(--gold);flex:none}
+.na{font-weight:800}
 footer{font-size:.82em;margin-top:2.2rem;max-width:44rem}
 footer p{opacity:.9}
 summary{cursor:pointer;padding:.6em 0;text-decoration:underline;text-underline-offset:.22em}
@@ -118,13 +120,14 @@ footer ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:.5em 1.3em;j
   #kant .year.word{font-size:12vw}
   .mugs button{width:18%}
   #hero{padding-bottom:20vh}
-  #table{height:min(52vh,110vw)}
+  #table{height:min(45vh,100vw)}
   .ask-big{font-size:13.8vw}
-  #end{padding-top:26vh}
+  #touch{padding-block:17vh 4vh}#touch .art{height:min(56vh,104vw)}
+  #end{padding-top:12vh}
 }
 @media (max-height:520px) and (orientation:landscape){.fact{min-height:150vh}.year{font-size:8vw}body{font-size:1.05rem}#table{height:90vh}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
 
 /* без WebGL */
-.nogl #stage{background:linear-gradient(#f6dfb0 0 6%,#ffc93f 7%,#f3a01d 32%,#8c3c08 36%,#3b1405 72%,#1a0802 88%,#04150f 90%)}
+.nogl #stage{background:linear-gradient(#f6dfb0 0 6%,#ffc93f 7%,#f3a01d 32%,#8c3c08 36%,#3b1405 72%,#1a0802 82%,#c3c4bf 84%,#c3c4bf 92%,#3a1a0a 93%)}
 .nogl .art{display:none}.nogl .fact{grid-template-columns:1fr;min-height:80vh}.nogl #table{height:8rem}

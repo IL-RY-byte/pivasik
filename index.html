@@ -16,9 +16,9 @@
 <link rel="preload" href="fonts/oi-cyrillic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/podkova-cyrillic-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <!-- після змін у файлах збільшити v, щоб кеш не змішав старе з новим -->
-<script type="importmap">{"imports":{"./config.js":"./config.js?v=1","./js/stage.js":"./js/stage.js?v=1","./js/liquid.js":"./js/liquid.js?v=1","./js/props.js":"./js/props.js?v=1","./js/audio.js":"./js/audio.js?v=1","./js/util.js":"./js/util.js?v=1","./vendor/three.js":"./vendor/three.js?v=1"}}</script>
-<link rel="modulepreload" href="vendor/three.js?v=1">
-<link rel="stylesheet" href="css/style.css?v=1">
+<script type="importmap">{"imports":{"./config.js":"./config.js?v=2","./js/stage.js":"./js/stage.js?v=2","./js/liquid.js":"./js/liquid.js?v=2","./js/props.js":"./js/props.js?v=2","./js/paint.js":"./js/paint.js?v=2","./js/audio.js":"./js/audio.js?v=2","./js/util.js":"./js/util.js?v=2","./vendor/three.js":"./vendor/three.js?v=2"}}</script>
+<link rel="modulepreload" href="vendor/three.js?v=2">
+<link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body data-act="load" data-tone="dark">
 <div id="stage" aria-hidden="true"><canvas id="gl"></canvas></div><i id="lvh"></i>
@@ -157,7 +157,13 @@
     </div>
   </section>
 
-  <section id="end" class="dark">
+  <section id="touch">
+    <div class="art" id="aTouch"></div>
+    <h2>Мікеланджело лишив проміжок</h2>
+    <p>Між пальцями на&nbsp;стелі Сикстинської капели бракує зовсім трохи. Якраз одного кухля.</p>
+  </section>
+
+  <section id="end">
     <h2 class="ask-big">То що, по&nbsp;пиву?</h2>
     <p class="lead" id="endLead">Історію пройдено, філософію враховано. Лишилася практика.</p>
     <div id="table"><button class="btn" id="clink">Цокнутися</button></div>
@@ -165,7 +171,7 @@
       <div id="deal" hidden>
         <h3>Домовились. Коли?</h3>
         <div class="chips" id="when" role="group" aria-label="Коли"></div>
-        <label class="na"><input type="checkbox" id="na"> <span>Мені безалкогольне, це&nbsp;теж рахується</span></label>
+        <p class="na">Безалкогольне не&nbsp;рахується</p>
         <p class="place" id="place"></p>
         <a class="btn" id="send" target="_blank" rel="noopener"></a>
       </div>
@@ -186,6 +192,7 @@
             <li><a href="https://www.ed.ac.uk/node/76046">Кант за столом, Единбурзький університет</a></li>
             <li><a href="https://quoteinvestigator.com/2016/06/24/beer-wine/">Франклін, якого не було</a></li>
             <li><a href="https://standardebooks.org/ebooks/seneca/moral-letters-to-lucilius/richard-m-gummere/text/letter-19">Сенека, лист 19</a></li>
+            <li><a href="https://commons.wikimedia.org/wiki/File:Michelangelo_-_Creation_of_Adam_(cropped).jpg">Фреска Мікеланджело, суспільне надбання</a></li>
           </ul>
         </details>
       </footer>
@@ -193,6 +200,6 @@
   </section>
 </main>
 <noscript><p style="position:fixed;inset:0;display:grid;place-items:center;background:#04150f;color:#fff0d2">Пиву потрібен увімкнений JavaScript.</p></noscript>
-<script type="module" src="js/main.js?v=1"></script>
+<script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>
