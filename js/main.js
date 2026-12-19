@@ -111,7 +111,7 @@ stage.onClink = () => { deal(); if (S.act === 'bye') setTimeout(() => { home2();
 
 const hi = `Привіт! ${guest ? `Це ${guest}. ` : ''}`, tg = (t) => `https://t.me/${CFG.telegram.replace('@', '')}?text=${encodeURIComponent(t)}`;
 const refresh = () => { $('send').href = tg(`${hi}То що, по пиву? Я за! ${pick < 0 ? 'Коли зручно?' : CFG.when[pick][1]}`); };
-CFG.when.forEach(([label], i) => { const b = el('button', label); b.type = 'button'; b.className = 'ost'; b.style.setProperty('--o', `url(${new URL(`../img/ost${i % 4 + 1}.webp?v=5`, import.meta.url).href})`); b.setAttribute('aria-pressed', false); b.onclick = () => { pick = pick === i ? -1 : i; [...$('when').children].forEach((c, k) => c.setAttribute('aria-pressed', k === pick)); snd.plip(.25, 520); refresh(); }; $('when').append(b); });
+CFG.when.forEach(([label], i) => { const b = el('button', label); b.type = 'button'; b.className = 'ost'; b.style.setProperty('--o', `url(${new URL(`../img/ost${i % 4 + 1}.webp?v=6`, import.meta.url).href})`); b.setAttribute('aria-pressed', false); b.onclick = () => { pick = pick === i ? -1 : i; [...$('when').children].forEach((c, k) => c.setAttribute('aria-pressed', k === pick)); snd.plip(.25, 520); refresh(); }; $('when').append(b); });
 $('send').textContent = CFG.button; $('place').textContent = CFG.place ? `Де: ${CFG.place}` : 'Місце вигадаємо разом';
 $('leave').href = $('no').href = tg(`${hi}Цього разу не вийде, але наступний кухоль за мною.`); refresh();
 
@@ -136,5 +136,5 @@ snd.load(); stage.build().then(() => {
   requestAnimationFrame(function loop(now) { requestAnimationFrame(loop); const d = clamp((now - last) / 1000, 0, 1); last = now; stage.frame(d); if (scrolled) { scrolled = false; onScroll(stage.y); } });
   if (location.hash === '#page') { pour.hidden = true; page(); return; }
   act('pour'); pour.hidden = false; say(guest ? `${guest}, спершу налий` : 'Спершу налий'); $('hint').textContent = 'Зі звуком смачніше';
-}).catch((e) => { console.error(e); gl = false; for (const h of ['hA', 'hG']) $(h).style.transform = h === 'hA' ? 'translateX(calc(50vw - 96%))' : 'translateX(calc(50vw - 4%))'; body.classList.add('nogl'); act('page'); $('page').inert = false; for (const s of stage.secs) { const r = s.getBoundingClientRect(); stage.rects[s.id] = { top: r.top + scrollY, h: r.height }; } });
+}).catch((e) => { console.error(e); gl = false; for (const h of ['hA', 'hG']) $(h).style.transform = h === 'hA' ? 'translateX(calc(50vw - 96%))' : 'translateX(calc(50vw - 4%))'; body.classList.add('nogl'); act('page'); $('page').inert = false; for (const s of [...stage.secs, $('table')]) { const r = s.getBoundingClientRect(); stage.rects[s.id] = { top: r.top + scrollY, h: r.height }; } });
 if (params.has('debug')) window.__beer = stage;

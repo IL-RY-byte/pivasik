@@ -157,7 +157,7 @@ export class Splash {
         else{float k=1.-exp(-a*2.6);p+=v0.xyz*k*.5;p.y+=a*(1.1+sz*8.);p.x+=sin(a*6.+sz*200.)*.05;al=step(0.,a)*smoothstep(1.9,1.1,a);vec4 mv=viewMatrix*vec4(p,1.);mv.xy+=q*sz*min(a*9.,1.);gl_Position=al>.01?projectionMatrix*mv:vec4(2.,2.,2.,1.);}
         bright=1.;}`,
       fragmentShader: `varying float drop;${BUBBLE_FRAG.replace('void main(){float r=length(q);if(r>1.)discard;', `void main(){float r=length(q);if(r>1.)discard;
-        if(drop>.5){float h=smoothstep(.45,.1,length(q-vec2(-.3,.35)));vec3 c=mix(vec3(.80,.34,.02),vec3(1.,.72,.22),q.y*.5+.5)+h*1.4;gl_FragColor=vec4(c,1.);${OUT}
+        if(drop>.5){float h=smoothstep(.45,.1,length(q-vec2(-.3,.35)));vec3 c=mix(vec3(.80,.34,.02),vec3(1.,.72,.22),q.y*.5+.5)+h*.7;gl_FragColor=vec4(c,1.);${OUT}
         float da=al*smoothstep(1.,.8,r)*(.62+.38*max(h,smoothstep(.5,1.,r)));gl_FragColor=vec4(gl_FragColor.rgb*da,da);return;}`)}`,
     }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 30;
@@ -166,6 +166,12 @@ export class Splash {
   fizz(x, y, n = 18, r = .25) { for (let k = 0; k < n; k++) { const a = rand(0, 6.28), d = Math.sqrt(Math.random()) * r; this.put(x + Math.cos(a) * d, y + Math.sin(a) * d, .6, Math.cos(a) * rand(.3, 1.6), Math.sin(a) * rand(.3, 1.4), 0, -rand(.025, .10)); } }
   drops(x, y, n, p) { for (let k = 0; k < n; k++) { const a = rand(.15, 2.99); const s = p * (.3 + .7 * Math.random()); this.put(x + rand(-.15, .15), y, rand(0, .8), Math.cos(a) * s, Math.sin(a) * s + 1, rand(-.5, 2), rand(.5, 1) ** 4 * .10 + .012); } }
 }
+
+// Кухоль на камені написаний тією ж фарбою, що й картина: приглушений колір, мазок, теплий лак, знизу тінь
+const PAINT = `uniform float paint,dusk;uniform sampler2D cells;
+vec3 oil(vec3 c,vec3 o,float f){float a=atan(o.z,o.x),n=texture2D(cells,vec2(a*.318+o.y*.05,o.y*.10)).b*.6+texture2D(cells,vec2(o.x*.22+o.y*.30,o.y*.9-o.x*.2)).b*.4;
+  vec3 k=c;float l=dot(k,vec3(.3,.59,.11));k=mix(vec3(l),k,.90);k=mix(k,floor(k*8.+n*1.6)/8.,.42);k*=.86+.40*n;
+  k*=mix(.34,1.04,smoothstep(.12,.92,f))*vec3(1.02,.89,.71)*mix(.70,1.12,smoothstep(-.1,2.1,o.y+o.x*-.35));k+=vec3(.050,.034,.018)*(1.-l);k=mix(k,k*vec3(.50,.54,.80),dusk);return mix(c,k,paint);}`;
 
 // ── кухоль ───────────────────────────────────────────────
 const VN = 'varying vec3 n,w;varying vec3 o;';
@@ -190,20 +196,20 @@ function mugGeo(touch) {
 }
 export class Mug {
   constructor(cells, froth, touch) {
-    const G = mugGeo(touch); this.group = new THREE.Group(); this.u = { t: { value: 0 }, cells: { value: cells }, froth: { value: froth }, rim: { value: 9 }, lvl: { value: 0 }, fz: { value: 1 } };
+    const G = mugGeo(touch); this.group = new THREE.Group(); this.u = { t: { value: 0 }, cells: { value: cells }, froth: { value: froth }, rim: { value: 9 }, lvl: { value: 0 }, fz: { value: 1 }, dusk: { value: 0 }, paint: { value: 0 } }; this.paint = this.u.paint;
     this.ink = { value: 1 }; // скло обведене темним, як на фресці
     const glass = (side) => new THREE.ShaderMaterial({
-      ...PREMUL, side, uniforms: { ink: this.ink }, vertexShader: VTX,
-      fragmentShader: `${VN}uniform float ink;${STUDIO}void main(){vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.),V=normalize(cameraPosition-w);float nv=abs(dot(N,V));
-        float f=.05+.95*pow(1.-nv,4.);vec3 r=studio(reflect(-V,N));vec3 c=r*(f*1.5+.10);float edge=smoothstep(.42,.0,nv);
+      ...PREMUL, side, uniforms: { ink: this.ink, paint: this.paint, dusk: this.u.dusk, cells: this.u.cells }, vertexShader: VTX,
+      fragmentShader: `${VN}uniform float ink;${STUDIO}${PAINT}void main(){vec3 N=normalize(n)*(gl_FrontFacing?1.:-1.),V=normalize(cameraPosition-w);float nv=abs(dot(N,V));
+        float f=.05+.95*pow(1.-nv,4.);vec3 r=studio(reflect(-V,N));vec3 c=r*(f*1.5+.10);c+=paint*vec3(1.,.74,.40)*(smoothstep(.10,.03,abs(N.x+.66))*.50*smoothstep(-.2,.6,o.y)+smoothstep(.05,.02,abs(N.x-.80))*.22);float edge=smoothstep(.42,.0,nv);
         c+=vec3(.012,.03,.022)*edge;float a=clamp(edge*.34+max(c.r,max(c.g,c.b))*.85,0.,.94);gl_FragColor=vec4(c/max(a,.02),1.);${OUT}
-        gl_FragColor=vec4(gl_FragColor.rgb*a,a);float d=ink*(.80*smoothstep(.40,.06,nv)+.13);gl_FragColor=vec4(mix(gl_FragColor.rgb,vec3(.23,.20,.15)*d,d*(1.-a*.5)),max(a,d));}`,
+        float sh=1.;gl_FragColor=vec4(oil(gl_FragColor.rgb,vec3(o.x,o.y*.5+1.,o.z),.82)*a*sh,a*sh);float d=ink*(.80*smoothstep(.40,.06,nv)+mix(.13,.05,paint));gl_FragColor=vec4(mix(gl_FragColor.rgb,mix(vec3(.23,.20,.15),vec3(.16,.11,.065),paint)*d,d*(1.-a*.5)),max(a,d));}`,
     });
     const back = new THREE.Mesh(G.glass, glass(THREE.BackSide)), front = new THREE.Mesh(G.glass, glass(THREE.FrontSide)), hb = new THREE.Mesh(G.handle, glass(THREE.BackSide)), hf = new THREE.Mesh(G.handle, glass(THREE.FrontSide));
     back.renderOrder = hb.renderOrder = 8; front.renderOrder = hf.renderOrder = 14;
     this.beer = new THREE.Mesh(G.beer, new THREE.ShaderMaterial({
       uniforms: this.u, vertexShader: VTX,
-      fragmentShader: `${VN}uniform float t,lvl,fz;uniform sampler2D cells;${STUDIO}
+      fragmentShader: `${VN}uniform float t,lvl,fz;${STUDIO}${PAINT}
       void main(){vec3 N=normalize(n),V=normalize(cameraPosition-w);float nv=max(dot(N,V),0.),y=o.y*lvl;
         float a=atan(o.z,o.x);float fl=abs(cos(a*5.)); // грані заломлюють світло
         float th=pow(nv,.75);vec3 c=mix(vec3(.30,.075,.004),vec3(1.0,.49,.035),th);
@@ -213,22 +219,22 @@ export class Mug {
           float d=length(f*vec2(1.,1.1)+vec2((h-.5)*.5,0.));c+=vec3(1.,.86,.5)*smoothstep(.16,.05,d)*step(.45,h)*.55*th*fz;}
         vec3 r=studio(reflect(-V,N));c+=r*.045;
         if(N.y>.5)c=vec3(1.,.66,.18);
-        gl_FragColor=vec4(c,1.);${OUT}}`,
+        gl_FragColor=vec4(c,1.);${OUT}gl_FragColor.rgb=oil(gl_FragColor.rgb,vec3(o.x,y,o.z),mix(.45,.5+.5*dot(N,vec3(-.70,.25,.67)),.95));gl_FragColor.rgb*=mix(vec3(1.),vec3(1.06,.96,.62),paint);}`,
     }));
     this.beer.renderOrder = 10; this.beer.position.y = .2;
     this.foam = new THREE.Mesh(G.foam, new THREE.ShaderMaterial({
       uniforms: this.u, vertexShader: `${VN}uniform sampler2D cells;uniform float t,rim;void main(){o=position;vec3 p=position;float a=atan(p.z,p.x),up=smoothstep(rim-.02,rim+.22,p.y);float k=texture2D(cells,vec2(a*.318,p.y*.45+t*.01)).b-.45;vec4 q0=texture2D(cells,vec2(a*.477,p.y*.6));p+=normal*(k*.26+(.42-q0.r)*.11)*up;
         float rr=length(p.xz);p.xz*=mix(min(1.,.885/max(rr,.01)),1.,up);
         n=normalize(mat3(modelMatrix)*normal);vec4 q=modelMatrix*vec4(p,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}`,
-      fragmentShader: `${VN}uniform sampler2D cells,froth;void main(){vec3 N=normalize(n);float a=atan(o.z,o.x);vec2 uv=mix(vec2(a*.318*2.,o.y*1.1),o.xz*.7,smoothstep(.75,.95,o.y));vec3 br=texture2D(froth,uv*.62).rgb;
+      fragmentShader: `${VN}uniform sampler2D froth;${PAINT}void main(){vec3 N=normalize(n);float a=atan(o.z,o.x);vec2 uv=mix(vec2(a*.318*2.,o.y*1.1),o.xz*.7,smoothstep(.75,.95,o.y));vec3 br=texture2D(froth,uv*.62).rgb;
         vec4 c1=texture2D(cells,uv),c2=texture2D(cells,uv*2.3+.3);N=normalize(N+vec3(c1.b-.5,c1.r*.4-.2,c2.b-.5)*.55);
         float l=.5+.5*dot(N,normalize(vec3(-.45,.75,.6)));vec3 c=mix(vec3(.72,.42,.16),vec3(1.,.94,.80),smoothstep(.15,.85,l));
-        c*=.90+.10*smoothstep(0.,.25,c2.g)+.05*(1.-c2.a);c*=mix(vec3(1.),br*1.22,.75);c=mix(c*vec3(.96,.72,.42),c,smoothstep(0.,.25,o.y));gl_FragColor=vec4(c,1.);${OUT}}`,
+        c*=.90+.10*smoothstep(0.,.25,c2.g)+.05*(1.-c2.a);c*=mix(vec3(1.),br*1.22,.75);c=mix(c*vec3(.96,.72,.42),c,smoothstep(0.,.25,o.y));gl_FragColor=vec4(c,1.);${OUT}gl_FragColor.rgb=oil(gl_FragColor.rgb,vec3(o.x,o.y+1.5,o.z),.10+.62*(.5+.5*dot(N,vec3(-.70,.25,.67))));}`,
     }));
     this.foam.renderOrder = 11;
     this.shade = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 4.2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ ...PREMUL, uniforms: this.u, vertexShader: VTX,
-      fragmentShader: `${VN}uniform float lvl;uniform sampler2D cells;void main(){vec2 p=o.xz;float d=length(p/vec2(1.02,1.02));float a=.78*smoothstep(1.75,.75,d);vec2 q=p-vec2(.55,.55);float g=smoothstep(1.5,.1,length(q*vec2(.75,1.1)));g*=.45+1.1*pow(texture2D(cells,p*.16).b,2.)*2.;
-        vec3 c=vec3(1.,.50,.08)*g*.42*smoothstep(0.,1.4,lvl);gl_FragColor=vec4(c,a);${OUT}}` }));
+      fragmentShader: `${VN}uniform float lvl;uniform sampler2D cells;void main(){vec2 p=o.xz;float d=length(p/vec2(1.02,1.02));float a=.72*smoothstep(1.9,.8,d);vec2 q=p-vec2(.55,.55);float g=smoothstep(1.5,.1,length(q*vec2(.75,1.1)));g*=.45+1.1*pow(texture2D(cells,p*.16).b,2.)*2.;
+        vec3 c=vec3(1.,.50,.08)*g*.13*smoothstep(0.,1.4,lvl);gl_FragColor=vec4(c,a);${OUT}}` }));
     this.shade.renderOrder = 2; this.shade.position.y = .012; this.shade.visible = false;
     this.group.add(back, hb, this.beer, this.foam, front, hf); this.set(0, 0);
   }
@@ -244,7 +250,7 @@ export function makeStream() {
   const u = { t: { value: 0 } };
   const m = new THREE.Mesh(new THREE.CylinderGeometry(.085, .06, 1, 20, 24, true).translate(0, -.5, 0), new THREE.ShaderMaterial({
     uniforms: u, vertexShader: `uniform float t;${VN}void main(){o=position;vec3 p=position;float k=-p.y;p.x+=sin(k*9.-t*16.)*.012*k;p.xz*=1.+.10*sin(k*24.-t*30.)*k;n=normalize(mat3(modelMatrix)*normal);vec4 q=modelMatrix*vec4(p,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}`,
-    fragmentShader: `${VN}${STUDIO}void main(){vec3 N=normalize(n),V=normalize(cameraPosition-w);float nv=max(dot(N,V),0.);vec3 c=mix(vec3(.55,.18,.01),vec3(1.,.62,.10),nv)+studio(reflect(-V,N))*.22;gl_FragColor=vec4(c,1.);${OUT}}`,
+    fragmentShader: `uniform float t;${VN}${STUDIO}void main(){vec3 N=normalize(n),V=normalize(cameraPosition-w);float nv=max(dot(N,V),0.);vec3 c=mix(vec3(.55,.18,.01),vec3(1.,.62,.10),nv)+studio(reflect(-V,N))*.10;c*=.86+.22*sin(o.y*7.+o.x*30.+t*4.);gl_FragColor=vec4(c,1.);${OUT}gl_FragColor.rgb*=vec3(.98,.76,.46);}`,
   }));
   m.renderOrder = 7; m.userData.u = u; return m;
 }

@@ -30,7 +30,7 @@ export class Stage {
     scene.environment = this.makeEnv(); scene.environmentIntensity = .75;
     const cells = bakeCells(r), sun = new THREE.DirectionalLight('#ffe2b0', 2); sun.position.set(-5, 8, 8); scene.add(sun, sun.target);
     this.sun = sun; const fonts = ['ДО', '1516'].map((x) => document.fonts.load('40px Forum', x));
-    const [froth, rig, ledge] = await Promise.all([P.picture('g-foam.webp'), P.amphora(touch), P.ledge(), ...fonts]);
+    const [froth, rig, ledge] = await Promise.all([P.picture('g-foam.webp'), P.amphora(), P.ledge(), ...fonts]);
     this.bu = { res: { value: new THREE.Vector2(1, 1) }, off: { value: 0 }, dpr: { value: 1 }, t: { value: 0 }, sy: { value: 0 }, froth: { value: froth } };
     this.wipe = makeFoamWipe(cells, this.bu, bakePack(r)); scene.add(this.wipe);
     this.bub = makeBubbles(touch ? 240 : 520); this.bell = makeBell(150); this.splash = new Splash(touch ? 220 : 420); scene.add(this.bub, this.bell, this.splash.mesh);
@@ -51,7 +51,7 @@ export class Stage {
     const pr = Math.min(devicePixelRatio, touch ? [2, 1.6, 1.25, 1][this.quality] : [2, 1.5, 1.1, .85][this.quality]);
     this.renderer.setPixelRatio(pr); this.renderer.setSize(vw, ch); this.cam.aspect = vw / vh; this.cam.setViewOffset(vw, vh, 0, -m, vw, ch);
     const b = this.bu; b.res.value.set(Math.floor(vw * pr), Math.floor(ch * pr)); b.off.value = m; b.dpr.value = pr; this.bub.userData.u.view.value.set(this.W, H);
-    this.ms = this.portrait ? Math.min(1.14, this.W * .232) : Math.min(1.27, this.W * .105); this.barY = this.portrait ? -1.85 : -2.55; this.rig.userData.vase.scale.setScalar(this.portrait ? 1.04 : 1.25);
+    this.ms = this.portrait ? Math.min(1.14, this.W * .232) : Math.min(1.27, this.W * .105); this.barY = this.portrait ? -1.85 : -2.55; for (const o of this.rig.userData.wide) o.visible = !this.portrait; for (const o of this.rig.userData.tall) o.visible = this.portrait;
     const sill = Math.round((.5 - (this.barY - .72) * D / (D - 1.9) / H) * vh); document.body.style.setProperty('--sill', sill + 'px'); document.body.style.setProperty('--lvh', vh + 'px'); this.wipe.userData.u.hole.value.set(.5, this.portrait ? .56 : .60); this.wipe.userData.u.holeR.value.set(this.portrait ? .50 : .455, this.portrait ? .42 : .47);
     this.measure();
   }
@@ -74,6 +74,7 @@ export class Stage {
     u.t.value = t; u.sy.value = y0; this.splash.u.t.value = t;
     if (page) this.pageFrame(dt, t, y0); else if (S.act === 'bye') this.byeFrame(dt, t); else this.introFrame(dt, t);
     const night = this.night = damp(this.night || 0, S.act === 'bye' && !S.backT ? 1 : 0, S.backT ? 5 : 1.1, dt); this.scene.environmentIntensity = lerp(.75, .24, night); this.sun.intensity = lerp(2, .5, night); this.sun.color.setRGB(1, lerp(.76, .80, night), lerp(.43, 1.0, night));
+    for (const m of this.ledge.userData.mats) m.color.setRGB(lerp(1, .40, night), lerp(1, .44, night), lerp(1, .74, night)); for (const m of [this.mine, this.yours]) { m.paint.value = page && !this.atEnd ? 0 : 1; m.u.dusk.value = night; }
     const b = this.bub.userData.u; b.t.value = reduced ? t * .3 : t; b.scroll.value = y0 / this.vh * H; b.top.value = page ? this.wy(this.foamY - y0) - .25 : -99; b.bot.value = page ? this.wy(this.botY - y0) : -99;
     this.bub.visible = page && b.top.value > -H * .65 && b.bot.value < H * .65; b.amt.value = damp(b.amt.value, page && this.seen(this.rects.bubbles, -this.vh * .2) ? .9 : lerp(.5, .26, this.depth()), 2, dt);
     S.shake = damp(S.shake, 0, 6, dt); const k = reduced ? 0 : S.shake * .12; this.cam.position.set(rand(-k, k), rand(-k, k), D);
@@ -90,7 +91,7 @@ export class Stage {
     const x = this.portrait ? .24 * ms : .35 * ms, ny = barY + ms * 2.9, ts = ms; this.splash.u.low.value = barY - .25; this.ledge.position.set(0, barY, 0);
     mine.shade.position.set(x, barY + .012, -.2); mine.shade.scale.setScalar(ms); mine.group.position.set(x, barY + .03, -.2); mine.group.scale.setScalar(ms); mine.group.rotation.set(.10, -.35 + this.ptr.nx * .12, 0);
     S.flow = damp(S.flow, (S.act === 'pour' && S.hold) || full ? 1 : 0, 9, dt);
-    const on = S.flow, lv = rig.userData.lever; rig.scale.setScalar(ms); rig.position.set(x, ny, -.2); lv.rotation.set(-.12 + on * .50, 0, -.10 + on * .34);
+    const on = S.flow, lv = rig.userData.lever; rig.scale.setScalar(ms); rig.position.set(x, ny, -.2); lv.rotation.z = on * .42; lv.scale.y = 1 - on * .16;
     if (S.act === 'pour' && on < .05 && S.level < .88 && t > (this.drip || 2)) { this.drip = t + 1.6 + Math.random() * 1.6; this.splash.drops(x, ny, 1, .25); } // кран підтікає
     if (S.act === 'pour') {
       S.level = clamp(S.level + on * dt * .2); S.foam = damp(S.foam, on > .1 ? .30 + S.level * .62 : .24 * smooth(0, .12, S.level), on > .1 ? 2.4 : .35, dt);
@@ -120,7 +121,7 @@ export class Stage {
     }
     this.touchFrame(dt, t, y0);
     // золотий пльзенський, а внизу два кухлі на мармурі
-    const pm = R.aMug, tb = R.table, atEnd = this.seen(R.end, 100), pils = this.seen(R.pilsner, 100); mine.u.t.value = yours.u.t.value = t; mine.u.fz.value = 1;
+    const pm = R.aMug, tb = R.table, atEnd = this.atEnd = this.seen(R.end, 100), pils = this.seen(R.pilsner, 100); mine.u.t.value = yours.u.t.value = t; mine.u.fz.value = 1;
     this.ledge.visible = mine.shade.visible = yours.shade.visible = yours.group.visible = atEnd; mine.group.visible = atEnd || pils;
     if (atEnd) {
       const floor = this.wy(tb.top + tb.h - y0) + 1.95, s = Math.min((tb.h / vh * H - 1.95) * .93 / 3.1, W * .95 / 6.4, 1.75); this.ledge.position.y = floor; splash.u.low.value = floor - .25;
