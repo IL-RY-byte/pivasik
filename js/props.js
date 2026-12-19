@@ -1,7 +1,7 @@
 // Греція на столі: амфора з краном і камінь. Усе написано в світлі й мазку картини Черча, тому тут лише пласкі шари.
 import * as THREE from '../vendor/three.js';
 
-const load = (n) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = new URL(`../img/${n}?v=6`, import.meta.url).href; });
+const load = (n) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = new URL(`../img/${n}?v=7`, import.meta.url).href; });
 const tex = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
 export const picture = (n) => load(n).then(tex);
 const flat = (map) => new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, toneMapped: false });

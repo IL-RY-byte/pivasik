@@ -124,7 +124,7 @@ export class Stage {
     const pm = R.aMug, tb = R.table, atEnd = this.atEnd = this.seen(R.end, 100), pils = this.seen(R.pilsner, 100); mine.u.t.value = yours.u.t.value = t; mine.u.fz.value = 1;
     this.ledge.visible = mine.shade.visible = yours.shade.visible = yours.group.visible = atEnd; mine.group.visible = atEnd || pils;
     if (atEnd) {
-      const floor = this.wy(tb.top + tb.h - y0) + 1.95, s = Math.min((tb.h / vh * H - 1.95) * .93 / 3.1, W * .95 / 6.4, 1.75); this.ledge.position.y = floor; splash.u.low.value = floor - .25;
+      const floor = this.wy(tb.top + tb.h - y0) + 2.15, s = Math.min((tb.h / vh * H - 2.15) * .93 / 3.1, W * .95 / 6.4, 1.75); this.ledge.position.y = floor; splash.u.low.value = floor - .25;
       const a = t - S.clinkT, hit = a < .26 ? easeInOut(a / .26) : Math.max(0, 1 - easeInOut((a - .34) / .9)); let k = Math.max(S.drag, a < 1.4 ? hit : 0); S.k = damp(S.k || 0, k, a < 1.4 ? 60 : 14, dt); k = S.k;
       if (S.boomAt && t > S.boomAt) { S.boomAt = 0; this.boom(floor + s * 2.6, s); }
       const dx = lerp(1.72, 1.235, k) * s, lift = Math.sin(k * Math.PI / 2) * .42 * s, sway = this.ready ? 0 : Math.max(0, Math.sin(t * 2.4)) * .05;
